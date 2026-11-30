@@ -13,6 +13,24 @@ begin at `1.0.0`.
 
 ## [Unreleased]
 
+## [0.17.4] — 2026-12-01
+
+### Fixed
+- Aggregates wider than the per-recv message budget (256 sub-tags) no longer
+  lose their tail: the aggregate is charged once as a message and
+  `recv_track_budget` bounds the sub-tag work. When the relay queue is full or
+  the track budget is exhausted, the unprocessed sub-tags are kept for the next
+  batch instead of failing the connection.
+- Aggregate dispatch checks the next frame against the relay byte budget, and a
+  relay-blocked stop no longer keeps `has_buffered_messages` true (the host
+  drains relay frames and calls `recv(&[])` again).
+- Non-media aggregate sub-tags (metadata and unknown types) now consume the
+  shared track budget, so a metadata-heavy aggregate cannot bypass the poll
+  fairness bound.
+- The inbound staging cap follows a raised `max_msg_length` instead of staying
+  fixed at twice the default, so an embedder that accepts larger messages is
+  not rejected by the compile-time default.
+
 ## [0.17.3] — 2026-11-23
 
 ### Added
@@ -1406,7 +1424,8 @@ and others.
 - Protocol mapping documents for legacy, E-RTMP v1, and E-RTMP v2
 - `CONTRIBUTING.md` guidelines
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.2...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...HEAD
+[0.17.4]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.3...v0.17.4
 [0.17.3]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.2...v0.17.3
 [0.17.2]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.0...v0.17.1
