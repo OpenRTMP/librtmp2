@@ -1,3 +1,106 @@
+librtmp2 (0.17.4-1) UNRELEASED; urgency=medium
+
+  * Aggregate dispatch no longer truncates aggregates wider than the per-recv
+    message budget: the aggregate is charged once, non-media sub-tags consume
+    the shared work budget, and unprocessed sub-tags are retained when the
+    relay queue or track budget is full.
+  * The inbound staging cap now follows a raised max_msg_length instead of
+    staying fixed at twice the default.
+
+ -- OpenRTMP <info@openrtmp.org>  Tue, 01 Dec 2026 00:55:00 +0100
+
+librtmp2 (0.17.3-1) UNRELEASED; urgency=medium
+
+  * Documentation only: complete rustdoc coverage, a rewritten crate-level
+    documentation page, and documentation CI gates. The generated C header no
+    longer carries Rust-only markdown. No public signature, ABI or runtime
+    behaviour changed.
+
+ -- OpenRTMP <info@openrtmp.org>  Mon, 23 Nov 2026 12:00:00 +0000
+
+librtmp2 (0.17.2-1) UNRELEASED; urgency=medium
+
+  * Fixed fmt=3 extended-timestamp handling for new messages and reset the
+    per-CSID registry state between sessions.
+  * Reserved legacy video codec nibbles are no longer cached as keyframes;
+    aggregate decoders reject zero-length video/data sub-tags.
+  * The client advertises multitrack caps and reconnect correctly; every
+    sub-track of an admitted multitrack message reaches the frame callback.
+  * FourCC count overflows are clamped in AMF/binary writers and negotiation.
+  * Debian packaging uses the non-native quilt format; PPA defaults to Ubuntu
+    26.04/26.10; MediaMTX interop updated to 1.21.4.
+
+ -- OpenRTMP <info@openrtmp.org>  Sat, 21 Nov 2026 12:00:00 +0000
+
+librtmp2 (0.17.1-1) UNRELEASED; urgency=medium
+
+  * Enhanced AAC sequence headers are validated before replacing the cached
+    AudioSpecificConfig.
+  * Legacy VideoInfo/Command frames are recognised as commands, and the
+    zero-length audio silence message is accepted.
+  * Unpeeled ModEx chains and legacy G.711U audio stay out of the multitrack
+    gate; poll_ready no longer skips decrypted OpenSSL bytes.
+  * CI workflows pin third-party actions to commit SHAs.
+
+ -- OpenRTMP <info@openrtmp.org>  Thu, 12 Nov 2026 12:00:00 +0000
+
+librtmp2 (0.17.0-1) UNRELEASED; urgency=medium
+
+  * Added C publish/play authorization callbacks; replacing or clearing them
+    updates already accepted connections.
+  * read_messages clears the buffered-work flag; createStream only re-arms the
+    setup window for a live role that carried media.
+  * Multitrack messages are charged once against the message budget with a
+    separate track budget; client reset clears the deferred terminal error.
+  * Benchmark tooling rejects unknown, repeated or conflicting arguments.
+
+ -- OpenRTMP <info@openrtmp.org>  Fri, 06 Nov 2026 12:00:00 +0000
+
+librtmp2 (0.16.1-1) UNRELEASED; urgency=medium
+
+  * Publishers that keep sending media are no longer closed for missing ping
+    responses; peers that stop reading are closed after 10 s without send
+    progress.
+  * The client delivers already received media when the peer closes; fmt 2/3
+    headers after a zero-length message are accepted.
+  * releaseStream releases a route pinned to a different key; reconnect
+    accepts writer-produced tcUrl/description lengths.
+  * AAC/AVC sequence-header and short video-tag edge cases are handled;
+    enhanced video commands and multichannel audio configs are never dropped
+    under congestion.
+  * openssl 0.10.82.
+
+ -- OpenRTMP <info@openrtmp.org>  Sun, 01 Nov 2026 12:00:00 +0000
+
+librtmp2 (0.16.0-1) UNRELEASED; urgency=medium
+
+  * Added the Adobe digest ("complex") handshake and connection logging.
+  * The connect _result carries server properties and echoes objectEncoding.
+  * SetChunkSize above 65536 is accepted; fmt=1 on an unused CSID opens the
+    stream with message stream id 0.
+  * Fixed multi-chunk command replies, zero-length Opus sub-tracks, listener
+    accept rotation, stop() teardown, and duplicate poll passes.
+  * Local pending-relay overflow is reported as an internal error; publish
+    cache-eviction conflicts use distinct reasons.
+  * Lazy chunk-stream reassembly buffers and several benchmark/ABI fixes.
+
+ -- OpenRTMP <info@openrtmp.org>  Sun, 01 Nov 2026 00:00:00 +0000
+
+librtmp2 (0.15.0-1) UNRELEASED; urgency=medium
+
+  * Breaking Rust API: the public ModEx parser/writer now implements E-RTMP
+    v2 framing; ModexType::Timestamp is renamed (alias kept).
+  * Breaking Rust API: Server::new is unsafe; safe embedders use
+    Server::from_config with filesystem TLS paths. ServerConfig implements
+    Default.
+  * Hardened enhanced-RTMP parsing/classification, connection and send
+    accounting, and the raw Server constructor contract.
+  * Fixed fmt=2 chunk interruption, session/auth deadline re-arming and
+    cross-role withdrawal, client _error handling, cache eviction, and ModEx
+    round-trips.
+
+ -- OpenRTMP <info@openrtmp.org>  Wed, 21 Oct 2026 12:00:00 +0000
+
 librtmp2 (0.14.0-1) UNRELEASED; urgency=medium
 
   * Init-frame cache hardening: a malformed or empty AVC/HEVC (or multitrack)

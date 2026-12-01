@@ -129,6 +129,33 @@ struct QueuedPing {
     /// queue time plus the ping itself, but not data appended afterward).
     bytes_until_flushed: usize,
 }
+/// Aggregate sub-tags that still need dispatch after a budget or relay
+/// backpressure stop. `remaining` starts at the first unprocessed sub-tag.
+struct PendingAggregate {
+    msg_stream_id: u32,
+    base_timestamp: u32,
+    remaining: Vec<u8>,
+    have_base: bool,
+    sub_base_ts: u32,
+    subtags: usize,
+}
+/// Result of one `read_messages` loop iteration.
+enum ReadStep {
+    Continue,
+    Stop,
+    Fatal(i32),
+}
+
+/// Map a dispatch error to the negative code returned by `read_messages`.
+/// A local resource limit (`Internal`) stays distinct from a peer protocol
+/// violation so the host sees a server-side overload.
+fn error_code_number(e: ErrorCode) -> i32 {
+    match e {
+        ErrorCode::Auth => -8,
+        ErrorCode::Internal => -9,
+        _ => -3,
+    }
+}
 /// Cap inbound Ping-Request reflections per connection to prevent trivial
 /// outbound bandwidth/CPU amplification from unauthenticated peers.
 const MAX_INBOUND_PING_RESPONSES: usize = 8;
@@ -609,6 +636,11 @@ pub struct Conn {
     /// Remaining sub-track work for the current `recv` batch (see
     /// [`MAX_TRACKS_PER_RECV`]).
     recv_track_budget: usize,
+    /// Aggregate sub-tags still to dispatch after a track-budget or relay
+    /// backpressure stop. The aggregate is one wire message and has already
+    /// been consumed from the receive buffer, so its tail must survive until
+    /// the host drains `pending_relay`.
+    pending_aggregate: Option<PendingAggregate>,
     /// Start of the current "must become active" grace window: set when
     /// this inbound TCP session was accepted, and reset every time the
     /// session goes idle after publishing/playing (`FCUnpublish`,
@@ -740,6 +772,7 @@ impl Conn {
             frame_cb_scratch: Vec::new(),
             budget_exhausted: false,
             recv_track_budget: MAX_TRACKS_PER_RECV,
+            pending_aggregate: None,
             session_setup_started: Instant::now(),
             negotiated_caps: NegotiatedCaps::default(),
             connect_object_encoding: 0.0,
@@ -871,15 +904,19 @@ impl Conn {
         base_timestamp: u32,
         payload: &[u8],
     ) -> Result<()> {
-        let mut messages_budget = usize::MAX;
-        self.handle_aggregate(msg_stream_id, base_timestamp, payload, &mut messages_budget)
+        self.handle_aggregate(msg_stream_id, base_timestamp, payload)
     }
 
-    /// True if the last `recv`/`process` pass stopped early because the
-    /// per-call message budget was exhausted while complete messages were
-    /// still buffered. Callers (e.g. the server poll loop) should keep
-    /// calling `recv(&[])` until this returns false so a batch larger than
-    /// the budget doesn't stall waiting on the peer to send more bytes.
+    /// True if a `recv(&[])` pass would still make progress: complete
+    /// messages are buffered past the per-call budget, or an aggregate tail is
+    /// waiting to be dispatched. Callers (e.g. the server poll loop) should
+    /// keep calling `recv(&[])` until this returns false so a batch larger
+    /// than the budget doesn't stall waiting on the peer to send more bytes.
+    ///
+    /// A pending aggregate is checked against the same byte-cap rule the
+    /// dispatch loop uses, so a queue that cannot take its next sub-tag
+    /// reports `false` and the documented retry loop does not spin. The host
+    /// drains relay frames, and the next call reports `true` again.
     ///
     /// # Examples
     ///
@@ -895,7 +932,17 @@ impl Conn {
     /// assert!(!conn.has_buffered_messages());
     /// ```
     pub fn has_buffered_messages(&self) -> bool {
-        self.budget_exhausted
+        let Some(pending) = self.pending_aggregate.as_ref() else {
+            return self.budget_exhausted;
+        };
+        // Same byte-cap check the dispatch loop uses, for the next sub-tag.
+        // A tail too short to carry a header is left to the resume, which
+        // reports the protocol error.
+        let next = pending
+            .remaining
+            .get(1..4)
+            .map(|size| ((size[0] as usize) << 16) | ((size[1] as usize) << 8) | size[2] as usize);
+        !self.relay_full() && next.is_none_or(|len| !self.relay_backpressured_for(len))
     }
 
     fn pending_relay_bytes(&self) -> usize {
@@ -1698,18 +1745,69 @@ impl Conn {
         msg_stream_id: u32,
         base_timestamp: u32,
         payload: &[u8],
-        messages_budget: &mut usize,
+    ) -> Result<()> {
+        self.dispatch_aggregate(msg_stream_id, base_timestamp, payload, false, 0, 0)
+    }
+
+    /// Continue an aggregate that stopped at the track budget or relay
+    /// backpressure. Returns `Ok(())` with `pending_aggregate` still set when
+    /// the host must drain `pending_relay` before more sub-tags can run.
+    fn resume_pending_aggregate(&mut self) -> Result<()> {
+        let Some(pending) = self.pending_aggregate.take() else {
+            return Ok(());
+        };
+        self.dispatch_aggregate(
+            pending.msg_stream_id,
+            pending.base_timestamp,
+            &pending.remaining,
+            pending.have_base,
+            pending.sub_base_ts,
+            pending.subtags,
+        )
+    }
+
+    /// True when the relay queue is at one of its caps.
+    fn relay_full(&self) -> bool {
+        self.pending_relay.len() >= MAX_PENDING_RELAY_FRAMES
+            || self.pending_relay_bytes() >= self.max_pending_relay_bytes
+    }
+
+    /// True when the next relay frame of `payload_len` bytes cannot be queued.
+    /// The check includes that frame's retained size, not just current usage,
+    /// so a frame that fits an empty queue is deferred instead of making
+    /// `queue_relay_frame` fail and tear down the connection.
+    fn relay_backpressured_for(&self, payload_len: usize) -> bool {
+        let route_len = self
+            .app
+            .len()
+            .saturating_add(self.relay_route_key_str().len())
+            .saturating_add(32);
+        // Payload plus the normalized cache payload in the worst case.
+        let retained = payload_len.saturating_mul(2).saturating_add(route_len);
+        if retained > self.max_pending_relay_bytes {
+            // It cannot fit even an empty queue: let `queue_relay_frame`
+            // report the permanent overflow instead of deferring forever.
+            return false;
+        }
+        self.relay_full()
+            || self.pending_relay_bytes().saturating_add(retained) > self.max_pending_relay_bytes
+    }
+
+    fn dispatch_aggregate(
+        &mut self,
+        msg_stream_id: u32,
+        base_timestamp: u32,
+        payload: &[u8],
+        mut have_base: bool,
+        mut sub_base_ts: u32,
+        mut subtags: usize,
     ) -> Result<()> {
         let mut pos = 0;
-        let mut have_base = false;
-        let mut sub_base_ts: u32 = 0;
-        let mut subtags = 0usize;
 
         while pos + 11 <= payload.len() {
             if subtags >= MAX_AGGREGATE_SUBTAGS {
                 return Err(ErrorCode::Protocol);
             }
-            subtags += 1;
 
             let tag_type = payload[pos];
             let data_size = ((payload[pos + 1] as u32) << 16)
@@ -1736,10 +1834,24 @@ impl Conn {
             if data_size == 0 && tag_type != msg_dispatch::RTMP_MSG_AUDIO {
                 return Err(ErrorCode::Protocol);
             }
-            if *messages_budget == 0 || self.recv_track_budget == 0 {
+            // An aggregate is one wire message, but its sub-tags are real
+            // work. Stop at the shared track budget or when the relay queue
+            // cannot hold this frame, and keep the unprocessed tail for the
+            // next batch; the aggregate has already been consumed from
+            // `recv_buffer`.
+            let tag_payload = &payload[body..body + data_size];
+            if self.recv_track_budget == 0 || self.relay_backpressured_for(tag_payload.len()) {
+                self.pending_aggregate = Some(PendingAggregate {
+                    msg_stream_id,
+                    base_timestamp,
+                    remaining: payload[pos..].to_vec(),
+                    have_base,
+                    sub_base_ts,
+                    subtags,
+                });
                 return Ok(());
             }
-            *messages_budget = messages_budget.saturating_sub(1);
+            subtags += 1;
 
             if !have_base {
                 sub_base_ts = ts;
@@ -1749,18 +1861,8 @@ impl Conn {
             // ts (malformed but possible) must not panic in debug or silently
             // wrap in an unexpected direction in release.
             let out_ts = base_timestamp.wrapping_add(ts.wrapping_sub(sub_base_ts));
-            let tag_payload = &payload[body..body + data_size];
 
-            match tag_type {
-                msg_dispatch::RTMP_MSG_AUDIO
-                | msg_dispatch::RTMP_MSG_VIDEO
-                | msg_dispatch::RTMP_MSG_AMF0_DATA => {}
-                _ => {
-                    pos = body + data_size + 4;
-                    continue;
-                }
-            }
-
+            let budget_before = self.recv_track_budget;
             match tag_type {
                 msg_dispatch::RTMP_MSG_AUDIO => {
                     self.handle_media_frame(
@@ -1768,7 +1870,7 @@ impl Conn {
                         FrameType::Audio,
                         out_ts,
                         tag_payload,
-                        Some(messages_budget),
+                        None,
                     )?;
                 }
                 msg_dispatch::RTMP_MSG_VIDEO => {
@@ -1777,13 +1879,27 @@ impl Conn {
                         FrameType::Video,
                         out_ts,
                         tag_payload,
-                        Some(messages_budget),
+                        None,
                     )?;
                 }
                 msg_dispatch::RTMP_MSG_AMF0_DATA => {
+                    // Metadata parsing and allocation are not charged by
+                    // `handle_media_frame`; charge them here.
+                    self.recv_track_budget = self.recv_track_budget.saturating_sub(1);
                     self.handle_publisher_data_message(msg_stream_id, out_ts, tag_payload)?;
                 }
-                _ => {}
+                _ => {
+                    self.recv_track_budget = self.recv_track_budget.saturating_sub(1);
+                }
+            }
+            // A media sub-tag on a non-active stream returns without charging.
+            // Every sub-tag still costs at least one unit of shared work.
+            if matches!(
+                tag_type,
+                msg_dispatch::RTMP_MSG_AUDIO | msg_dispatch::RTMP_MSG_VIDEO
+            ) && self.recv_track_budget == budget_before
+            {
+                self.recv_track_budget = self.recv_track_budget.saturating_sub(1);
             }
 
             pos = body + data_size + 4;
@@ -1849,6 +1965,15 @@ impl Conn {
         self.client_fd
     }
 
+    /// Inbound staging cap for this connection. It follows a raised
+    /// `max_msg_length` so an embedder that explicitly accepts larger messages
+    /// is not rejected by a compile-time cap derived from the default. The
+    /// default (or a lowered limit) keeps the historical 8 MiB staging bound.
+    fn recv_staging_cap(&self) -> usize {
+        let configured = self.chunk_reg.max_msg_length.min(RTMP_WIRE_MAX_MSG_LENGTH) as usize;
+        (2 * configured).max(MAX_RECV_BUFFER_BYTES)
+    }
+
     /// Feed raw bytes read from the socket into the connection.
     ///
     /// Appends `data` to [`Conn::recv_buffer`] and then drains as many complete
@@ -1873,7 +1998,7 @@ impl Conn {
     /// ```
     pub fn recv(&mut self, data: &[u8]) -> Result<()> {
         if !data.is_empty()
-            && self.recv_buffer.available().saturating_add(data.len()) > MAX_RECV_BUFFER_BYTES
+            && self.recv_buffer.available().saturating_add(data.len()) > self.recv_staging_cap()
         {
             self.set_close_reason(
                 crate::log::LogLevel::Warn,
@@ -1903,7 +2028,11 @@ impl Conn {
             }
             max_iter -= 1;
             let avail = self.recv_buffer.available();
-            if avail == 0 && self.state != ConnState::Handshake {
+            // An empty buffer is still work when an aggregate tail is pending:
+            // the aggregate was consumed from `recv_buffer` and its sub-tags
+            // are dispatched from `pending_aggregate`.
+            if avail == 0 && self.state != ConnState::Handshake && self.pending_aggregate.is_none()
+            {
                 break;
             }
             let before = avail;
@@ -2149,6 +2278,7 @@ impl Conn {
         // the buffer drained, so a new direct batch starts with a clear flag.
         self.budget_exhausted = false;
         let mut processed = 0usize;
+
         loop {
             if processed >= MAX_MESSAGES_PER_READ
                 || *messages_budget == 0
@@ -2160,82 +2290,116 @@ impl Conn {
                 self.budget_exhausted = true;
                 break;
             }
-            let before = self.recv_buffer.available();
-            let header_byte = self.recv_buffer.peek().first().copied();
-            let mut msg = ChunkMessage::default();
-            match chunk_read_owned(&mut self.recv_buffer, &mut self.chunk_reg, &mut msg) {
-                Ok((0, _)) => {
-                    if self.recv_buffer.available() >= before {
-                        break;
-                    }
+            match self.resume_pending_aggregate_before_read() {
+                Ok(true) => {
+                    // The relay queue is still full; let the host drain it
+                    // before dispatching more sub-tags. `has_buffered_messages`
+                    // sees the full queue and reports no work, so a host that
+                    // loops on it does not spin here.
+                    self.budget_exhausted = true;
+                    break;
                 }
-                Ok((1, payload_owned)) => {
-                    if msg.is_complete {
-                        processed += 1;
-                        if let Err(e) = self.handle_message(&msg, &payload_owned, messages_budget) {
-                            self.set_close_reason(
-                                crate::log::LogLevel::Warn,
-                                format!(
-                                    "failed to handle message type 0x{:02x} ({} bytes) on stream {}: {}",
-                                    msg.msg_type_id,
-                                    payload_owned.len(),
-                                    msg.msg_stream_id,
-                                    e.as_str()
-                                ),
-                            );
-                            return match e {
-                                ErrorCode::Auth => -8,
-                                // A local resource limit (e.g. the pending-relay
-                                // budget) is not a peer protocol violation:
-                                // keep the accurate code so the host sees a
-                                // server-side overload instead of blaming the
-                                // peer for a protocol error.
-                                ErrorCode::Internal => -9,
-                                _ => -3,
-                            };
-                        }
-                        // A play that was just accepted queued
-                        // NetStream.Play.Start and requested the init-frame
-                        // replay: leave both for the server to send in one
-                        // write once it has appended the cached frames, so
-                        // the player gets its first frame together with the
-                        // status instead of in a later read. This holds for
-                        // replies to messages pipelined after the play too;
-                        // the server flushes every connection at the end of
-                        // the poll either way.
-                        if !self.needs_init_frames {
-                            let _ = self.flush();
-                        }
-                    }
+                Ok(false) => {}
+                Err(e) => return error_code_number(e),
+            }
+            match self.read_one_message(messages_budget, &mut processed) {
+                ReadStep::Continue => {}
+                ReadStep::Stop => break,
+                ReadStep::Fatal(code) => return code,
+            }
+        }
+
+        1
+    }
+
+    /// Resume an aggregate tail if one is pending; `true` means the host must
+    /// drain `pending_relay` before more sub-tags can be dispatched.
+    fn resume_pending_aggregate_before_read(&mut self) -> Result<bool> {
+        if self.pending_aggregate.is_none() {
+            return Ok(false);
+        }
+        if let Err(e) = self.resume_pending_aggregate() {
+            self.set_close_reason(
+                crate::log::LogLevel::Warn,
+                format!("failed to resume aggregate dispatch: {}", e.as_str()),
+            );
+            return Err(e);
+        }
+        Ok(self.pending_aggregate.is_some())
+    }
+
+    /// Read and dispatch at most one complete message from `recv_buffer`.
+    fn read_one_message(&mut self, messages_budget: &mut usize, processed: &mut usize) -> ReadStep {
+        let before = self.recv_buffer.available();
+        let header_byte = self.recv_buffer.peek().first().copied();
+        let mut msg = ChunkMessage::default();
+
+        match chunk_read_owned(&mut self.recv_buffer, &mut self.chunk_reg, &mut msg) {
+            Ok((0, _)) => {
+                if self.recv_buffer.available() >= before {
+                    ReadStep::Stop
+                } else {
+                    ReadStep::Continue
                 }
-                Ok(_) => {
-                    if self.recv_buffer.available() >= before {
-                        break;
-                    }
+            }
+            Ok((1, payload_owned)) => {
+                if !msg.is_complete {
+                    return ReadStep::Continue;
                 }
-                Err(ErrorCode::Chunk) => {
-                    let b = header_byte.unwrap_or(0);
+                *processed += 1;
+                if let Err(e) = self.handle_message(&msg, &payload_owned, messages_budget) {
                     self.set_close_reason(
                         crate::log::LogLevel::Warn,
                         format!(
-                            "malformed or unsupported chunk header (fmt {}, csid {}) in state {:?}",
-                            b >> 6,
-                            b & 0x3f,
-                            self.state
+                            "failed to handle message type 0x{:02x} ({} bytes) on stream {}: {}",
+                            msg.msg_type_id,
+                            payload_owned.len(),
+                            msg.msg_stream_id,
+                            e.as_str()
                         ),
                     );
-                    return -5;
+                    return ReadStep::Fatal(error_code_number(e));
                 }
-                Err(e) => {
-                    self.set_close_reason(
-                        crate::log::LogLevel::Warn,
-                        format!("chunk read failed: {}", e.as_str()),
-                    );
-                    return -1;
+                // A play that was just accepted queued NetStream.Play.Start and
+                // requested the init-frame replay: leave both for the server to
+                // send in one write once it has appended the cached frames, so
+                // the player gets its first frame together with the status
+                // instead of in a later read. This holds for replies to
+                // messages pipelined after the play too; the server flushes
+                // every connection at the end of the poll either way.
+                if !self.needs_init_frames {
+                    let _ = self.flush();
+                }
+                ReadStep::Continue
+            }
+            Ok(_) => {
+                if self.recv_buffer.available() >= before {
+                    ReadStep::Stop
+                } else {
+                    ReadStep::Continue
                 }
             }
+            Err(ErrorCode::Chunk) => {
+                let b = header_byte.unwrap_or(0);
+                self.set_close_reason(
+                    crate::log::LogLevel::Warn,
+                    format!(
+                        "malformed or unsupported chunk header (fmt {}, csid {}) in state {:?}",
+                        b >> 6,
+                        b & 0x3f,
+                        self.state
+                    ),
+                );
+                ReadStep::Fatal(-5)
+            }
+            Err(e) => {
+                self.set_close_reason(
+                    crate::log::LogLevel::Warn,
+                    format!("chunk read failed: {}", e.as_str()),
+                );
+                ReadStep::Fatal(-1)
+            }
         }
-        1
     }
 
     fn handle_message(
@@ -2246,12 +2410,15 @@ impl Conn {
     ) -> Result<()> {
         match msg.msg_type_id {
             msg_dispatch::RTMP_MSG_AGGREGATE => {
-                return self.handle_aggregate(
-                    msg.msg_stream_id,
-                    msg.timestamp,
-                    payload,
-                    messages_budget,
-                );
+                // An aggregate is one wire message: charge it once, then let
+                // `recv_track_budget` bound the sub-tag work. Charging each
+                // sub-tag would drop the tail of any aggregate wider than the
+                // per-recv message budget.
+                if *messages_budget == 0 {
+                    return Ok(());
+                }
+                *messages_budget = messages_budget.saturating_sub(1);
+                return self.handle_aggregate(msg.msg_stream_id, msg.timestamp, payload);
             }
             _ => {
                 if *messages_budget == 0 {
@@ -2967,6 +3134,7 @@ impl Conn {
             if was_playing || (was_publishing && publish_name_changed) {
                 self.relay_enabled = false;
                 self.pending_relay.clear();
+                self.pending_aggregate = None;
             }
         } else {
             self.relay_enabled = true;
@@ -6897,6 +7065,17 @@ mod tests {
     }
 
     #[test]
+    fn recv_staging_cap_tracks_a_raised_max_msg_length() {
+        let mut conn = Conn::new();
+        let default_cap = conn.recv_staging_cap();
+        conn.chunk_reg.max_msg_length = RTMP_WIRE_MAX_MSG_LENGTH;
+        assert!(
+            conn.recv_staging_cap() > default_cap,
+            "raising max_msg_length must raise the staging cap"
+        );
+    }
+
+    #[test]
     fn multitrack_invokes_on_frame_cb_per_track() {
         use std::sync::{LazyLock, Mutex};
 
@@ -8083,7 +8262,7 @@ mod tests {
     }
 
     #[test]
-    fn aggregate_subtag_dispatches_consume_message_budget() {
+    fn aggregate_dispatches_every_subtag_within_one_message_budget() {
         let mut conn = Conn::new();
         conn.relay_enabled = true;
         conn.current_stream = Some(Box::new(Stream::new(1)));
@@ -8094,33 +8273,261 @@ mod tests {
 
         let audio_payload = vec![0xAF, 0x01];
         let mut aggregate = Vec::new();
-        for i in 0..10 {
+        for i in 0..300 {
             aggregate.extend(flv_subtag(0x08, i, &audio_payload));
         }
+        let msg = ChunkMessage {
+            csid: 6,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: aggregate.len() as u32,
+            msg_type_id: msg_dispatch::RTMP_MSG_AGGREGATE,
+            msg_stream_id: 1,
+            is_complete: true,
+        };
 
-        let mut messages_budget = 3;
-        conn.handle_aggregate(1, 0, &aggregate, &mut messages_budget)
+        let mut messages_budget = MAX_MESSAGES_PER_RECV;
+        conn.handle_message(&msg, &aggregate, &mut messages_budget)
             .unwrap();
 
-        assert_eq!(messages_budget, 0);
-        assert_eq!(conn.pending_relay.len(), 3);
+        assert_eq!(
+            conn.pending_relay.len(),
+            300,
+            "an aggregate wider than the per-recv message budget must not lose its tail"
+        );
+        assert_eq!(
+            messages_budget,
+            MAX_MESSAGES_PER_RECV - 1,
+            "the aggregate itself is charged once, not once per sub-tag"
+        );
     }
 
     #[test]
-    fn aggregate_unknown_subtags_consume_message_budget() {
+    fn aggregate_unknown_subtags_are_skipped_without_budget_charge() {
         let mut conn = Conn::new();
         let filler = [0x00];
         let mut aggregate = Vec::new();
         for i in 0..10 {
             aggregate.extend(flv_subtag(0x01, i, &filler));
         }
+        let msg = ChunkMessage {
+            csid: 6,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: aggregate.len() as u32,
+            msg_type_id: msg_dispatch::RTMP_MSG_AGGREGATE,
+            msg_stream_id: 1,
+            is_complete: true,
+        };
 
         let mut messages_budget = 3;
-        conn.handle_aggregate(1, 0, &aggregate, &mut messages_budget)
+        conn.handle_message(&msg, &aggregate, &mut messages_budget)
             .unwrap();
 
-        assert_eq!(messages_budget, 0);
+        assert_eq!(messages_budget, 2);
         assert!(conn.pending_relay.is_empty());
+    }
+
+    #[test]
+    fn aggregate_tail_is_kept_when_the_relay_queue_is_full() {
+        let mut conn = Conn::new();
+        conn.relay_enabled = true;
+        conn.current_stream = Some(Box::new(Stream::new(1)));
+        if let Some(s) = conn.current_stream.as_mut() {
+            s.is_publishing = true;
+        }
+        conn.max_pending_relay_bytes = usize::MAX;
+
+        let audio_payload = vec![0xAF, 0x01];
+        let mut aggregate = Vec::new();
+        for i in 0..(MAX_PENDING_RELAY_FRAMES + 76) {
+            aggregate.extend(flv_subtag(0x08, i as u32, &audio_payload));
+        }
+        let msg = ChunkMessage {
+            csid: 6,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: aggregate.len() as u32,
+            msg_type_id: msg_dispatch::RTMP_MSG_AGGREGATE,
+            msg_stream_id: 1,
+            is_complete: true,
+        };
+
+        let mut messages_budget = MAX_MESSAGES_PER_RECV;
+        conn.handle_message(&msg, &aggregate, &mut messages_budget)
+            .unwrap();
+
+        assert_eq!(conn.pending_relay.len(), MAX_PENDING_RELAY_FRAMES);
+        assert!(conn.pending_aggregate.is_some());
+
+        conn.pending_relay.clear();
+        conn.resume_pending_aggregate().unwrap();
+
+        assert_eq!(conn.pending_relay.len(), 76);
+        assert!(conn.pending_aggregate.is_none());
+    }
+
+    #[test]
+    fn aggregate_tail_is_kept_when_the_relay_byte_budget_is_full() {
+        let mut conn = Conn::new();
+        conn.relay_enabled = true;
+        conn.app = "live".to_string();
+        conn.current_stream = Some(Box::new(Stream::new(1)));
+        if let Some(s) = conn.current_stream.as_mut() {
+            s.is_publishing = true;
+            s.name = "cam".to_string();
+        }
+        conn.max_pending_relay_bytes = 2500;
+
+        let audio_payload = vec![0xAF, 0x01];
+        let mut aggregate = Vec::new();
+        for i in 0..300 {
+            aggregate.extend(flv_subtag(0x08, i as u32, &audio_payload));
+        }
+        let msg = ChunkMessage {
+            csid: 6,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: aggregate.len() as u32,
+            msg_type_id: msg_dispatch::RTMP_MSG_AGGREGATE,
+            msg_stream_id: 1,
+            is_complete: true,
+        };
+
+        let mut messages_budget = MAX_MESSAGES_PER_RECV;
+        conn.handle_message(&msg, &aggregate, &mut messages_budget)
+            .unwrap();
+
+        assert!(
+            conn.pending_aggregate.is_some(),
+            "the next frame must be deferred before queue_relay_frame rejects it"
+        );
+        assert!(conn.pending_relay.len() < 300);
+    }
+
+    #[test]
+    fn empty_recv_resumes_a_pending_aggregate() {
+        let mut conn = Conn::new();
+        conn.relay_enabled = true;
+        conn.state = ConnState::Publishing;
+        conn.current_stream = Some(Box::new(Stream::new(1)));
+        if let Some(s) = conn.current_stream.as_mut() {
+            s.is_publishing = true;
+        }
+        conn.max_pending_relay_bytes = usize::MAX;
+
+        let audio_payload = vec![0xAF, 0x01];
+        let mut aggregate = Vec::new();
+        for i in 0..(MAX_PENDING_RELAY_FRAMES + 76) {
+            aggregate.extend(flv_subtag(0x08, i as u32, &audio_payload));
+        }
+        let msg = ChunkMessage {
+            csid: 6,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: aggregate.len() as u32,
+            msg_type_id: msg_dispatch::RTMP_MSG_AGGREGATE,
+            msg_stream_id: 1,
+            is_complete: true,
+        };
+        let mut messages_budget = MAX_MESSAGES_PER_RECV;
+        conn.handle_message(&msg, &aggregate, &mut messages_budget)
+            .unwrap();
+        assert!(conn.pending_aggregate.is_some());
+
+        // The host drained the relay queue: an empty recv must resume the
+        // tail, because no more bytes are coming from the publisher.
+        conn.pending_relay.clear();
+        assert!(conn.has_buffered_messages());
+        conn.recv(&[]).unwrap();
+
+        assert_eq!(conn.pending_relay.len(), 76);
+        assert!(conn.pending_aggregate.is_none());
+    }
+
+    fn pending_audio_aggregate(payload_len: usize) -> PendingAggregate {
+        PendingAggregate {
+            msg_stream_id: 1,
+            base_timestamp: 0,
+            remaining: flv_subtag(0x08, 0, &vec![0xAF; payload_len]),
+            have_base: false,
+            sub_base_ts: 0,
+            subtags: 0,
+        }
+    }
+
+    fn queued_relay_frame(payload_len: usize) -> RelayFrame {
+        RelayFrame {
+            frame_type: FrameType::Audio,
+            timestamp: 0,
+            payload: vec![0; payload_len],
+            cache_payload: None,
+            app: String::new(),
+            stream_name: String::new(),
+            publisher_conn_id: 1,
+        }
+    }
+
+    #[test]
+    fn a_pending_aggregate_reports_work_when_only_the_track_budget_blocked() {
+        let mut conn = Conn::new();
+        conn.pending_aggregate = Some(pending_audio_aggregate(100));
+        conn.max_pending_relay_bytes = usize::MAX;
+        // `recv` re-arms the track budget, so this is resumable work.
+        conn.recv_track_budget = 0;
+
+        assert!(conn.has_buffered_messages());
+    }
+
+    #[test]
+    fn a_pending_aggregate_reports_no_work_when_the_byte_cap_blocks_the_next_sub_tag() {
+        let mut conn = Conn::new();
+        conn.app = "live".to_string();
+        conn.pending_aggregate = Some(pending_audio_aggregate(100));
+        conn.pending_relay.push(queued_relay_frame(1000));
+
+        // Size the cap so the queued frame fits but the next sub-tag does not:
+        // a partly filled budget, not a full queue.
+        let used = conn.pending_relay_bytes();
+        let next_retained = 100 * 2 + conn.app.len() + conn.relay_route_key_str().len() + 32;
+        conn.max_pending_relay_bytes = used + next_retained - 1;
+
+        assert!(!conn.relay_full(), "the queue itself is not full");
+        assert!(!conn.has_buffered_messages());
+
+        conn.max_pending_relay_bytes = used + next_retained;
+        assert!(conn.has_buffered_messages());
+    }
+
+    #[test]
+    fn a_pending_aggregate_reports_work_only_while_the_relay_queue_has_room() {
+        let mut conn = Conn::new();
+        conn.budget_exhausted = true;
+        assert!(conn.has_buffered_messages());
+
+        conn.budget_exhausted = false;
+        conn.pending_aggregate = Some(pending_audio_aggregate(0));
+        assert!(conn.has_buffered_messages());
+
+        // No relay budget left: another pass would stop without progress.
+        conn.max_pending_relay_bytes = 0;
+        assert!(!conn.has_buffered_messages());
+    }
+
+    #[test]
+    fn aggregate_non_media_subtags_consume_the_track_budget() {
+        let mut conn = Conn::new();
+        conn.recv_track_budget = 3;
+        let filler = [0x00];
+        let mut aggregate = Vec::new();
+        for i in 0..10 {
+            aggregate.extend(flv_subtag(0x01, i, &filler));
+        }
+
+        conn.handle_aggregate_for_test(1, 0, &aggregate).unwrap();
+
+        assert_eq!(conn.recv_track_budget, 0);
+        assert!(conn.pending_aggregate.is_some());
     }
 
     #[test]
@@ -8131,10 +8538,9 @@ mod tests {
         for tag_type in [0x09u8, 0x01] {
             let mut conn = Conn::new();
             let aggregate = flv_subtag(tag_type, 0, &[]);
-            let mut messages_budget = MAX_MESSAGES_PER_RECV;
 
             assert_eq!(
-                conn.handle_aggregate(1, 0, &aggregate, &mut messages_budget),
+                conn.handle_aggregate_for_test(1, 0, &aggregate),
                 Err(ErrorCode::Protocol)
             );
         }
