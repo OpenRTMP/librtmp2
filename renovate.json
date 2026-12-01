@@ -2,5 +2,63 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "minimumReleaseAge": null,
+  "baseBranchPatterns": [
+    "$default",
+    "master",
+    "develop",
+    "development",
+    "dev",
+    "staging",
+    "production",
+    "preview",
+    "beta",
+    "alpha",
+    "nightly",
+    "/^release\\//",
+    "/^maintenance\\//",
+    "/^stable\\//",
+    "/^feature\\//",
+    "/^feat\\//",
+    "/^fix\\//",
+    "/^hotfix\\//"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/target/**",
+    "**/.venv/**",
+    "**/__pycache__/**",
+    "**/.pytest_cache/**"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "Group GitHub Actions updates into one PR",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the MediaMTX server used by the play interop test",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/interop-play\\.yml$/"
+      ],
+      "matchStrings": [
+        "ver=v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "bluenviron/mediamtx",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    }
   ]
 }
