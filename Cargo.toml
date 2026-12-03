@@ -8,6 +8,8 @@ description = "librtmp2 — RTMP/RTMPS protocol library"
 license = "MIT"
 exclude = ["/bench"]
 repository = "https://github.com/OpenRTMP/librtmp2"
+keywords = ["rtmp", "rtmps", "enhanced-rtmp", "streaming", "video"]
+categories = ["multimedia::video", "multimedia::audio", "network-programming", "api-bindings", "development-tools::ffi"]
 
 [workspace]
 members = ["fuzz"]
