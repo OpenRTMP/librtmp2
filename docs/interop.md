@@ -31,7 +31,7 @@ driven end to end, not that every codec profile or encoder setting works.
 
 | Server | Version | Transport | Media | Status | Evidence |
 |---|---|---|---|---|---|
-| MediaMTX | v1.21.4, sha256-verified download | RTMP | H.264 + AAC, read back and decoded by ffmpeg | CI | [`publish_interop.sh`](../tests/interop/publish_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
+| MediaMTX | v1.22.1, sha256-verified download | RTMP | H.264 + AAC, read back and decoded by ffmpeg | CI | [`publish_interop.sh`](../tests/interop/publish_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
 | nginx-rtmp | any build with `ngx_rtmp_module` | RTMP | H.264 + AAC | Local | [`publish_interop.sh`](../tests/interop/publish_interop.sh) with `NGINX_RTMP_MODULE` set |
 | SRS | - | - | - | Untested | - |
 
@@ -39,7 +39,7 @@ driven end to end, not that every codec profile or encoder setting works.
 
 | Path | Version | Transport | Media | Status | Evidence |
 |---|---|---|---|---|---|
-| librtmp2 client pulls from MediaMTX | v1.21.4 | RTMP | H.264 + AAC | CI | [`play_interop.sh`](../tests/interop/play_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
+| librtmp2 client pulls from MediaMTX | v1.22.1 | RTMP | H.264 + AAC | CI | [`play_interop.sh`](../tests/interop/play_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
 | FFmpeg plays from librtmp2-server | runner package (unpinned) | RTMP | H.264 + AAC | Untested in CI; covered by guide-level runs only | - |
 
 ## RTMPS
