@@ -3,7 +3,21 @@
   "extends": [
     "config:recommended"
   ],
+  "ignorePresets": [
+    "group:monorepos",
+    "group:recommended"
+  ],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "dependencyDashboardApproval": false,
+  "vulnerabilityAlerts": {
+    "enabled": true
+  },
+  "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": null,
+  "prCreation": "immediate",
+  "prHourlyLimit": 0,
   "baseBranchPatterns": [
     "$default",
     "master",
@@ -22,7 +36,8 @@
     "/^feature\\//",
     "/^feat\\//",
     "/^fix\\//",
-    "/^hotfix\\//"
+    "/^hotfix\\//",
+    "/^ci\\//"
   ],
   "ignorePaths": [
     "**/node_modules/**",
@@ -36,15 +51,6 @@
   "lockFileMaintenance": {
     "enabled": true
   },
-  "packageRules": [
-    {
-      "description": "Group GitHub Actions updates into one PR",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "groupName": "GitHub Actions"
-    }
-  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -59,6 +65,21 @@
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver",
       "extractVersionTemplate": "^v?(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the cbindgen version pinned for the generated C header",
+      "managerFilePatterns": [
+        "/^scripts/generate-header\\.sh$/",
+        "/^\\.github/workflows/c-header\\.yml$/"
+      ],
+      "matchStrings": [
+        "CBINDGEN_VERSION=\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "CBINDGEN_VERSION: \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "cbindgen",
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
     }
   ]
 }
