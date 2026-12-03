@@ -25,6 +25,10 @@ install-abi-*/
 .vscode/
 
 
+# MediaMTX MoQ auto-generated TLS keypair
+/auto.crt
+/auto.key
+
 # Bug Hunter local artifacts
 .bug-hunter/
 
