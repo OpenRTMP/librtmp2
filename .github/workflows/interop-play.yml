@@ -1,4 +1,4 @@
-name: Interop (play / pull)
+name: Interop (play / pull, publish)
 
 on:
   push:
@@ -35,5 +35,8 @@ jobs:
         tar xzf "mediamtx_${ver}_linux_amd64.tar.gz" mediamtx
         echo "MEDIAMTX=$RUNNER_TEMP/mediamtx" >> "$GITHUB_ENV"
 
-    - name: Interop — play (pull) from real server
+    - name: Interop - play (pull) from real server
       run: ./tests/interop/play_interop.sh
+
+    - name: Interop - publish (push) to real server
+      run: ./tests/interop/publish_interop.sh

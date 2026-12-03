@@ -9,6 +9,8 @@ A modern, open-source **Rust library** for Legacy RTMP and Enhanced RTMP v1/v2.
 ![GitHub Release](https://img.shields.io/github/v/release/OpenRTMP/librtmp2)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 
+[Quickstart](https://openrtmp.org/quickstart/) · [Building an RTMP server in Rust](https://openrtmp.org/guides/rtmp-server-rust/) · [openrtmp.org](https://openrtmp.org/)
+
 ---
 
 ## Overview
@@ -362,6 +364,9 @@ Status reflects what is **wired into the live session path** (`conn.rs`, `server
 | Minimal play client (A/V receive callback) | Done — also delivers metadata (AMF0/AMF3 data) and handles Aggregate messages |
 | RTMPS | Done |
 | Loopback + FFmpeg interop tests | Present (`tests/`, `tests/interop/`) |
+
+What is verified against which peer version, and what is not tested yet:
+[`docs/interop.md`](docs/interop.md).
 
 Parser-level details and spec mappings: [`docs/protocol-mapping-legacy.md`](docs/protocol-mapping-legacy.md), [`docs/protocol-mapping-ertmp-v1.md`](docs/protocol-mapping-ertmp-v1.md), [`docs/protocol-mapping-ertmp-v2.md`](docs/protocol-mapping-ertmp-v2.md).
 
