@@ -4,9 +4,9 @@
  "kind": "main",
  "version": "0.17.4",
  "tag": null,
- "commit": "0d77ea67575bdc3e11d7e5293941b1b1a3e4bff0",
- "date": "2026-12-06T17:19:08Z",
- "run_url": "https://github.com/OpenRTMP/librtmp2/actions/runs/47678029127",
+ "commit": "6c678359fa0860cec2be1f89696fceb87676a8c5",
+ "date": "2026-12-07T13:22:31Z",
+ "run_url": "https://github.com/OpenRTMP/librtmp2/actions/runs/47829206926",
  "deps": {},
  "environment": {
   "cpu": "Intel(R) Xeon(R) 6975P-C",
@@ -20,52 +20,52 @@
  "suites": {
   "protocol": {
    "amf0_build_connect": {
-    "ns": 121.45835930749622,
-    "ci_rel": 0.0016810788253341833,
+    "ns": 129.33510221960194,
+    "ci_rel": 0.0016940342911966203,
     "bytes": null,
     "elements": null
    },
    "chunk/write_read_roundtrip": {
-    "ns": 3331.146317875171,
-    "ci_rel": 0.008892903976210962,
+    "ns": 3374.999240260931,
+    "ci_rel": 0.003011421241225863,
     "bytes": 4096,
     "elements": null
    },
    "flv/audio_tag_aac": {
-    "ns": 0.7393307637667269,
-    "ci_rel": 0.006016879527168602,
+    "ns": 0.7591573477440535,
+    "ci_rel": 0.020101847950252938,
     "bytes": null,
     "elements": null
    },
    "flv/video_tag_h264": {
-    "ns": 0.6998745180924293,
-    "ci_rel": 0.0005345251194851707,
+    "ns": 0.7408285200159351,
+    "ci_rel": 0.04195002477334468,
     "bytes": null,
     "elements": null
    },
    "fourcc_to_video_codec_avc1": {
-    "ns": 1.5543757907470623,
-    "ci_rel": 0.000342139853813302,
+    "ns": 1.2947259160364506,
+    "ci_rel": 0.0004428043690177542,
     "bytes": null,
     "elements": null
    },
    "server_read_c1": {
-    "ns": 720.0748021081366,
-    "ci_rel": 0.0007620767378936561,
+    "ns": 707.937369472725,
+    "ci_rel": 0.0002721995015689282,
     "bytes": null,
     "elements": null
    }
   },
   "relay": {
    "relay/publish_to_player/100": {
-    "ns": 51182594.77922078,
-    "ci_rel": 0.0007901171993298869,
+    "ns": 50961034.885714285,
+    "ci_rel": 0.00022443545553952197,
     "bytes": null,
     "elements": 100
    },
    "relay/publish_to_player/500": {
-    "ns": 52438038.33506493,
-    "ci_rel": 0.0001956429382217022,
+    "ns": 52053582.66623376,
+    "ci_rel": 0.000880395676684603,
     "bytes": null,
     "elements": 500
    }
