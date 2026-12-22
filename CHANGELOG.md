@@ -13,6 +13,38 @@ begin at `1.0.0`.
 
 ## [Unreleased]
 
+## [0.17.5] — 2026-12-22
+
+### Security
+- `serde_json` 1.0.151 -> 1.0.157, which addresses RUSTSEC-2026-0649 and
+  RUSTSEC-2026-0650. The crate and the fuzz workspace share one lockfile, so
+  both pick up the fixed version and `cargo-deny` stays clean.
+
+### Added
+- An interoperability matrix and crates.io metadata in the documentation
+  (#603).
+
+### Changed
+- Dependency updates: `openssl` 0.10.83 (`openssl-sys` 0.9.119), `serde`
+  1.0.230, `socket2` 0.6.7, `smallvec` 1.16.7, `pin-project-lite` 0.2.19,
+  `libc` 0.2.192, `memchr` 2.8.4, `zerocopy` 0.8.66, `regex` 1.13.2,
+  `getrandom` 0.4.4, `itoa` 1.0.19, `either` 1.19.0, `walkdir` 2.5.1,
+  `bumpalo` 3.20.4, `wasm-bindgen`/`js-sys`/`web-sys`
+  0.2.130/0.3.107/0.3.107, `arbitrary` 1.5.0 and the matching lockfile
+  maintenance bumps.
+- Build dependency update: `cc` 1.15.0. Dev dependency update: `clap`
+  4.6.10 (benchmarks).
+- CI only: GitHub Actions pins updated (`taiki-e/install-action` 2.91.4,
+  `sonarqube-scan-action` v9, `softprops/action-gh-release` 3.0.6,
+  `dtolnay/rust-toolchain`, MediaMTX 1.22.1 for the interop jobs), Renovate
+  now uses the shared OpenRTMP policy preset, and the Dependabot/Renovate
+  coverage was consolidated (#600).
+- Benchmark documentation refreshed from the latest CI runs.
+- `.gitignore` ignores MediaMTX's auto-generated MoQ keypair (#604).
+
+### Removed
+- The `.cursor` directory.
+
 ## [0.17.4] — 2026-12-01
 
 ### Fixed
@@ -1426,7 +1458,8 @@ and others.
 - Protocol mapping documents for legacy, E-RTMP v1, and E-RTMP v2
 - `CONTRIBUTING.md` guidelines
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.5...HEAD
+[0.17.5]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.3...v0.17.4
 [0.17.3]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.2...v0.17.3
 [0.17.2]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.1...v0.17.2

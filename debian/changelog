@@ -1,3 +1,14 @@
+librtmp2 (0.17.5-1) UNRELEASED; urgency=medium
+
+  * serde_json 1.0.157 addresses RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+  * Dependency updates: openssl 0.10.83 (openssl-sys 0.9.119), serde 1.0.230,
+    socket2 0.6.7, smallvec 1.16.7, pin-project-lite 0.2.19, libc 0.2.192,
+    memchr 2.8.4, zerocopy 0.8.66, regex 1.13.2 and the matching lockfile
+    maintenance bumps; build dependency cc 1.15.0; dev dependency clap 4.6.10.
+  * Documentation: interoperability matrix and crates.io metadata.
+
+ -- OpenRTMP <info@openrtmp.org>  Tue, 22 Dec 2026 00:00:00 +0100
+
 librtmp2 (0.17.4-1) UNRELEASED; urgency=medium
 
   * Aggregate dispatch no longer truncates aggregates wider than the per-recv
