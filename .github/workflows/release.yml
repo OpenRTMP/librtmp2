@@ -126,7 +126,6 @@ jobs:
           VERSION="${REF#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Check tag matches Cargo.toml version
         run: |
@@ -227,7 +226,9 @@ jobs:
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          target_commitish: ${{ steps.ver.outputs.sha }}
+          # No target_commitish: the tag always exists here (see ensure-tag),
+          # and GitHub refuses the release with a 403 when it names a commit
+          # whose workflow files differ from the default branch.
           name: librtmp2 ${{ steps.ver.outputs.version }}
           body_path: release-notes.md
           files: |
