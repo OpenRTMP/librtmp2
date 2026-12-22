@@ -13,6 +13,10 @@ begin at `1.0.0`.
 
 ## [Unreleased]
 
+### Fixed
+- Release workflow: publishing the GitHub Release no longer fails with a 403
+  when workflow files changed on `main` after the tag was created.
+
 ## [0.17.5] — 2026-12-22
 
 ### Security
