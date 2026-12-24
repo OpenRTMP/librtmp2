@@ -467,7 +467,9 @@ impl Buffer {
     /// assert_eq!(buf.available(), 0);
     /// ```
     pub fn set_size(&mut self, size: usize) {
-        self.size = size.min(self.data.len());
+        // The write cursor may not move behind consumed bytes: `peek` and
+        // `available` slice from `read_pos` to `size`.
+        self.size = size.min(self.data.len()).max(self.read_pos);
     }
 
     /// Get the current read position.
@@ -616,6 +618,19 @@ mod tests {
         // Needs growth beyond compaction.
         buf.write(b"mn").unwrap();
         assert_eq!(buf.peek(), b"efghijklmn");
+    }
+
+    #[test]
+    fn set_size_below_read_pos_keeps_the_buffer_consistent() {
+        let mut buf = Buffer::from_slice(b"abcdef");
+        buf.drain(4);
+        buf.set_size(2);
+        assert_eq!(buf.available(), 0);
+        assert_eq!(buf.peek(), b"");
+        let mut out = [0u8; 1];
+        assert!(buf.read(&mut out).is_err());
+        buf.write(b"xy").unwrap();
+        assert_eq!(buf.peek(), b"xy");
     }
 
     #[test]
