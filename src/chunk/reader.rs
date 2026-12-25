@@ -11,8 +11,8 @@ use crate::types::Result;
 /// A chunk message (resembled from one or more chunk reads).
 ///
 /// Filled in by [`chunk_read`] once a complete RTMP message has been
-/// reassembled. The chunk header fields refer to the *first* chunk of the
-/// message, whose fmt-0 header is authoritative for the whole message.
+/// reassembled. The message fields are inherited from the first chunk's
+/// header; [`Self::fmt`] records the format of the chunk that completed it.
 ///
 /// # Examples
 ///
@@ -33,7 +33,9 @@ use crate::types::Result;
 pub struct ChunkMessage {
     /// Chunk stream id the message arrived on.
     pub csid: u32,
-    /// Chunk header format of the first chunk (0-3).
+    /// Chunk header format of the chunk that completed the message (0-3).
+    /// A fragmented message is completed by a continuation chunk, so this is
+    /// normally `3` even when the message began with a fmt-0/1/2 header.
     pub fmt: u8,
     /// Absolute message timestamp in milliseconds, with extended timestamps
     /// already resolved.
@@ -56,10 +58,12 @@ pub struct ChunkMessage {
 /// - Ok(0) when more data is needed
 /// - Err on protocol errors
 ///
-/// Design: the function uses a "peek-first" strategy.  All availability checks
-/// happen BEFORE any bytes are consumed from `buf`.  This guarantees that every
-/// `Ok(0)` return leaves the cursor exactly where it was on entry, so the next
-/// call can retry without corruption.
+/// Design: availability of the next chunk is checked BEFORE any bytes are
+/// consumed from `buf`, so a chunk that is not fully buffered leaves the
+/// cursor untouched. A complete chunk of a message that needs more chunks is
+/// consumed and the call still returns `Ok(0)`; callers can detect that
+/// progress by comparing `available()` before and after, and need more input
+/// only when the cursor did not move.
 ///
 /// # Examples
 ///
@@ -742,6 +746,48 @@ mod tests {
         // until the next chunk_read; the loop has completed the message.
         let received = unsafe { std::slice::from_raw_parts(ptr, len) };
         assert_eq!(received, payload.as_slice());
+        assert_eq!(
+            out_msg.fmt, 3,
+            "fmt describes the continuation chunk that completed the message"
+        );
+    }
+
+    #[test]
+    fn partial_message_consumes_a_complete_chunk_before_returning_zero() {
+        let payload = [0xCD_u8; 8];
+        let msg = ChunkMessage {
+            csid: 3,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: payload.len() as u32,
+            msg_type_id: 0x09,
+            msg_stream_id: 1,
+            is_complete: false,
+        };
+        let mut wire = Buffer::new();
+        chunk_write(&mut wire, &msg, &payload, payload.len(), 4).unwrap();
+        let before = wire.available();
+
+        let mut reg = ChunkRegistry::new();
+        reg.default_chunk_size = 4;
+        let mut out_msg = ChunkMessage::default();
+        let mut ptr = std::ptr::null();
+        let mut len = 0;
+        let rc = chunk_read(&mut wire, &mut reg, None, &mut out_msg, &mut ptr, &mut len).unwrap();
+        assert_eq!(rc, 0);
+        assert!(!out_msg.is_complete);
+        assert!(
+            wire.available() < before,
+            "a complete chunk is consumed even though the message is incomplete"
+        );
+
+        let mut rc = rc;
+        while rc == 0 {
+            rc = chunk_read(&mut wire, &mut reg, None, &mut out_msg, &mut ptr, &mut len).unwrap();
+        }
+        assert_eq!(rc, 1);
+        assert_eq!(len, payload.len());
+        assert_eq!(wire.available(), 0);
     }
 
     #[test]
