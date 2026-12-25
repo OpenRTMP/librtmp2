@@ -13,9 +13,22 @@ begin at `1.0.0`.
 
 ## [Unreleased]
 
+## [0.17.6] — 2026-12-25
+
 ### Fixed
+- `Buffer::set_size` is clamped to the read cursor, so it can no longer move
+  the write cursor below the read cursor after a drain, which made `peek` and
+  the available slice run backwards and panic. Chunk documentation now records
+  the actual `chunk_read` `Ok(0)` progress behavior and that
+  `ChunkMessage::fmt` is the completing chunk's format (#635).
 - Release workflow: publishing the GitHub Release no longer fails with a 403
   when workflow files changed on `main` after the tag was created.
+
+### Changed
+- CI only: GitHub Actions pins updated (`softprops/action-gh-release` 3.1.0,
+  `taiki-e/install-action` 2.91.5 and 2.91.6, MediaMTX 1.23.0 for the interop
+  jobs), Renovate config inlined to be self-contained, and the benchmark
+  documentation refreshed from the latest CI runs.
 
 ## [0.17.5] — 2026-12-22
 
@@ -1462,7 +1475,8 @@ and others.
 - Protocol mapping documents for legacy, E-RTMP v1, and E-RTMP v2
 - `CONTRIBUTING.md` guidelines
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.5...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.6...HEAD
+[0.17.6]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.3...v0.17.4
 [0.17.3]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.2...v0.17.3
