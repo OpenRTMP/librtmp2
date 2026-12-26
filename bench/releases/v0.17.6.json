@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "repo": "OpenRTMP/librtmp2",
+ "kind": "release",
+ "version": "0.17.6",
+ "tag": "v0.17.6",
+ "commit": "95f7078286394715afeb4a5bf85ae33aefc1edfd",
+ "date": "2026-12-26T00:00:10Z",
+ "run_url": "https://github.com/OpenRTMP/librtmp2/actions/runs/51866214826",
+ "deps": {},
+ "environment": {
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "vcpus": 4,
+  "ram_gib": 15.6,
+  "kernel": "Linux 7.0.0-1024-azure x86_64",
+  "rustc": "1.101.0",
+  "runner": "GitHub-hosted ubuntu26 (image 20261214.36.1)",
+  "shared_vm": true
+ },
+ "suites": {
+  "protocol": {
+   "amf0_build_connect": {
+    "ns": 199.75656465142546,
+    "ci_rel": 0.0004165002703911176,
+    "bytes": null,
+    "elements": null
+   },
+   "chunk/write_read_roundtrip": {
+    "ns": 5302.655313042963,
+    "ci_rel": 0.002199288141680599,
+    "bytes": 4096,
+    "elements": null
+   },
+   "flv/audio_tag_aac": {
+    "ns": 1.2493152903265121,
+    "ci_rel": 0.0009671377071168868,
+    "bytes": null,
+    "elements": null
+   },
+   "flv/video_tag_h264": {
+    "ns": 1.2447236682354645,
+    "ci_rel": 0.0008376575659171343,
+    "bytes": null,
+    "elements": null
+   },
+   "fourcc_to_video_codec_avc1": {
+    "ns": 2.179920990278513,
+    "ci_rel": 0.0008249249973249511,
+    "bytes": null,
+    "elements": null
+   },
+   "server_read_c1": {
+    "ns": 947.8829254691814,
+    "ci_rel": 0.0013291286752442127,
+    "bytes": null,
+    "elements": null
+   }
+  },
+  "relay": {
+   "relay/publish_to_player/100": {
+    "ns": 51546162.21428572,
+    "ci_rel": 0.0007408976391135535,
+    "bytes": null,
+    "elements": 100
+   },
+   "relay/publish_to_player/500": {
+    "ns": 53444811.21818182,
+    "ci_rel": 0.0007726531274979829,
+    "bytes": null,
+    "elements": 500
+   }
+  }
+ }
+}
