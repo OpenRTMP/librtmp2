@@ -32,7 +32,7 @@ driven end to end, not that every codec profile or encoder setting works.
 | Server | Version | Transport | Media | Status | Evidence |
 |---|---|---|---|---|---|
 | MediaMTX | v1.22.1, sha256-verified download | RTMP | H.264 + AAC, read back and decoded by ffmpeg | CI | [`publish_interop.sh`](../tests/interop/publish_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
-| nginx-rtmp | any build with `ngx_rtmp_module` | RTMP | H.264 + AAC | Local | [`publish_interop.sh`](../tests/interop/publish_interop.sh) with `NGINX_RTMP_MODULE` set |
+| nginx-rtmp | runner package `libnginx-mod-rtmp` (unpinned) | RTMP | H.264 + AAC, read back and decoded by ffmpeg | CI | [`publish_interop.sh`](../tests/interop/publish_interop.sh) in [`interop-play.yml`](../.github/workflows/interop-play.yml) |
 | SRS | - | - | - | Untested | - |
 
 ## Player / pull

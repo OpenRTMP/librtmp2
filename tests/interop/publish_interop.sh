@@ -13,7 +13,8 @@
 #   - nginx-rtmp: nginx plus the ngx_rtmp_module (set NGINX_RTMP_MODULE to
 #     the .so path if it isn't the Debian/Ubuntu default)
 #
-# Requires: ffmpeg on PATH and a Rust toolchain. Fails if no server ran.
+# Requires: ffmpeg on PATH and a Rust toolchain. Fails if fewer than
+# REQUIRE_SERVERS (default 1) servers ran.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -122,8 +123,8 @@ else
     echo "skipping nginx-rtmp: nginx or $NGINX_RTMP_MODULE not found"
 fi
 
-if [ "$RAN" -eq 0 ]; then
-    echo "no RTMP server available to test against"
+if [ "$RAN" -lt "${REQUIRE_SERVERS:-1}" ]; then
+    echo "only $RAN RTMP server(s) available to test against"
     exit 1
 fi
 echo "PUBLISH INTEROP: $RAN server(s) passed"
