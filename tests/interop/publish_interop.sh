@@ -108,6 +108,7 @@ error_log $WORK/nginx-error.log info;
 pid $WORK/nginx.pid;
 events { worker_connections 256; }
 rtmp {
+    access_log off;
     server {
         listen 127.0.0.1:$PORT;
         application live { live on; record off; }
@@ -123,7 +124,7 @@ else
     echo "skipping nginx-rtmp: nginx or $NGINX_RTMP_MODULE not found"
 fi
 
-if [ "$RAN" -lt "${REQUIRE_SERVERS:-1}" ]; then
+if [[ "$RAN" -lt "${REQUIRE_SERVERS:-1}" ]]; then
     echo "only $RAN RTMP server(s) available to test against"
     exit 1
 fi
