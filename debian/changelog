@@ -1,3 +1,13 @@
+librtmp2 (0.17.7-1) UNRELEASED; urgency=medium
+
+  * Dependency updates: cc 1.16.0, proc-macro2 1.0.113, syn 3.0.11,
+    thiserror 2.0.24, wasm-bindgen 0.2.131, js-sys and web-sys 0.3.108,
+    tokio 1.55.1 and the matching lockfile maintenance bumps.
+  * CI only: Linux ARM64 and nginx-rtmp tests, workflow and script linting,
+    CycloneDX SBOM, and action pins updated.
+
+ -- OpenRTMP <info@openrtmp.org>  Mon, 28 Dec 2026 00:00:00 +0100
+
 librtmp2 (0.17.6-1) UNRELEASED; urgency=medium
 
   * Buffer::set_size is clamped to the read cursor, so it can no longer move

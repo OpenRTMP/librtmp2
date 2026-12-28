@@ -13,6 +13,17 @@ begin at `1.0.0`.
 
 ## [Unreleased]
 
+## [0.17.7] — 2026-12-28
+
+### Changed
+- Dependency updates: `cc` 1.16.0, `proc-macro2` 1.0.113, `syn` 3.0.11,
+  `thiserror` 2.0.24, `wasm-bindgen` 0.2.131 (`js-sys`/`web-sys` 0.3.108),
+  `tokio` 1.55.1 and the matching lockfile maintenance bumps.
+- CI only: tests on Linux ARM64 and against nginx-rtmp, workflow and script
+  linting, and a CycloneDX SBOM; action pins updated
+  (`taiki-e/install-action` 2.91.8, `codecov/codecov-action` 7.2.0) and the
+  C header workflow uses Rust 1.101.
+
 ## [0.17.6] — 2026-12-25
 
 ### Fixed
@@ -1475,7 +1486,8 @@ and others.
 - Protocol mapping documents for legacy, E-RTMP v1, and E-RTMP v2
 - `CONTRIBUTING.md` guidelines
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.6...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.7...HEAD
+[0.17.7]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.6...v0.17.7
 [0.17.6]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.3...v0.17.4
