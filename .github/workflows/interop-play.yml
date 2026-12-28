@@ -17,8 +17,12 @@ jobs:
     - name: Install Rust
       uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
-    - name: Install ffmpeg
-      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+    - name: Install ffmpeg and nginx-rtmp
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends ffmpeg nginx libnginx-mod-rtmp
+        # Only the binary is needed, not the service.
+        sudo systemctl stop nginx || true
 
     - name: Download mediamtx (real RTMP server)
       run: |
@@ -38,5 +42,8 @@ jobs:
     - name: Interop - play (pull) from real server
       run: ./tests/interop/play_interop.sh
 
-    - name: Interop - publish (push) to real server
+    - name: Interop - publish (push) to real servers
+      env:
+        # MediaMTX and nginx-rtmp: a missing one must not pass as skipped.
+        REQUIRE_SERVERS: "2"
       run: ./tests/interop/publish_interop.sh
