@@ -78,8 +78,10 @@ pub struct ChunkStream {
     /// callers receive a pointer into this slot, so it stays valid until the next
     /// completed message on this CSID, a stream/registry reset, or
     /// [`crate::chunk::reader::chunk_read_owned`] takes ownership. Its length is
-    /// charged to the registry's reassembly budget while retained.
-    pub(crate) last_payload: Vec<u8>,
+    /// charged to the registry's reassembly budget while retained; callers should
+    /// release it via [`ChunkRegistry::reset_stream`] or `chunk_read_owned`
+    /// rather than clearing this field directly.
+    pub last_payload: Vec<u8>,
     /// Shared registry budget counter used by [`Self::reset`] to release a
     /// retained payload's charge. `None` for standalone streams.
     reassembly_accounting: Option<Arc<AtomicUsize>>,
