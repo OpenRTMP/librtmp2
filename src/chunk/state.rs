@@ -3,6 +3,8 @@
 //! Mirrors `src/chunk/chunk_state.h` and `src/chunk/chunk_state.c`.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::buffer::Buffer;
 use crate::message::control::MAX_PEER_CHUNK_SIZE;
@@ -77,7 +79,10 @@ pub struct ChunkStream {
     /// completed message on this CSID, a stream/registry reset, or
     /// [`crate::chunk::reader::chunk_read_owned`] takes ownership. Its length is
     /// charged to the registry's reassembly budget while retained.
-    pub last_payload: Vec<u8>,
+    pub(crate) last_payload: Vec<u8>,
+    /// Shared registry budget counter used by [`Self::reset`] to release a
+    /// retained payload's charge. `None` for standalone streams.
+    reassembly_accounting: Option<Arc<AtomicUsize>>,
     /// A message is currently being reassembled on this CSID.
     ///
     /// Transitions MUST go through `ChunkRegistry::set_stream_reassembling`
@@ -112,6 +117,7 @@ impl Default for ChunkStream {
             reassembly_buf: Buffer::with_capacity(0),
             chunk_read_scratch: Vec::new(),
             last_payload: Vec::new(),
+            reassembly_accounting: None,
             reassembling: false,
             in_use: false,
         }
@@ -147,6 +153,18 @@ impl ChunkStream {
         self.type0_ext_ts = false;
         self.last_delta = 0;
         self.reassembly_bytes_read = 0;
+        // Release the stream's active reassembly and retained payload charges
+        // before dropping them, including when a caller invokes this stream
+        // reset directly on a registry slot.
+        if let Some(accounting) = &self.reassembly_accounting {
+            let reassembly = self.reassembly_buf.available();
+            let retained = self.last_payload.len();
+            let released = reassembly.saturating_add(retained);
+            if released > 0 {
+                let used = accounting.load(Ordering::Relaxed);
+                accounting.store(used.saturating_sub(released), Ordering::Relaxed);
+            }
+        }
         // Discard the partial reassembly *and* free its allocation: a stream
         // that goes dormant must not keep a preallocated buffer alive.
         drop(self.reassembly_buf.take());
@@ -187,8 +205,9 @@ pub struct ChunkRegistry {
     /// O(1) lookup from CSID to `streams` index.
     csid_index: HashMap<u32, usize>,
     /// Running total of active `reassembly_buf` bytes plus retained
-    /// `last_payload` bytes across all CSIDs.
-    reassembly_bytes_in_use: usize,
+    /// `last_payload` bytes across all CSIDs. Shared with each stream so a
+    /// direct [`ChunkStream::reset`] can release its retained payload charge.
+    reassembly_bytes_in_use: Arc<AtomicUsize>,
     /// Number of streams currently reassembling an incomplete message.
     reassembling_count: usize,
     /// Chunk size applied to new streams
@@ -225,7 +244,7 @@ impl ChunkRegistry {
         Self {
             streams: Vec::new(),
             csid_index: HashMap::new(),
-            reassembly_bytes_in_use: 0,
+            reassembly_bytes_in_use: Arc::new(AtomicUsize::new(0)),
             reassembling_count: 0,
             default_chunk_size: DEFAULT_CHUNK_SIZE,
             max_msg_length: DEFAULT_MAX_MSG_LENGTH,
@@ -316,6 +335,7 @@ impl ChunkRegistry {
         stream.csid = csid;
         stream.in_use = true;
         stream.chunk_size = self.default_chunk_size;
+        stream.reassembly_accounting = Some(Arc::clone(&self.reassembly_bytes_in_use));
         let idx = self.streams.len();
         self.streams.push(stream);
         self.csid_index.insert(csid, idx);
@@ -374,7 +394,7 @@ impl ChunkRegistry {
 
     /// Total reassembly bytes currently buffered across all active CSIDs.
     pub(crate) fn reassembly_bytes_in_use(&self) -> usize {
-        self.reassembly_bytes_in_use
+        self.reassembly_bytes_in_use.load(Ordering::Relaxed)
     }
 
     /// Number of CSIDs currently reassembling an incomplete message.
@@ -414,12 +434,20 @@ impl ChunkRegistry {
     /// total. For use when the buffer itself has already been drained (e.g.
     /// via `Buffer::take`), so `available()` can no longer report it.
     pub(crate) fn release_reassembly_bytes(&mut self, released: usize) {
-        self.reassembly_bytes_in_use = self.reassembly_bytes_in_use.saturating_sub(released);
+        if released > 0 {
+            let used = self.reassembly_bytes_in_use.load(Ordering::Relaxed);
+            self.reassembly_bytes_in_use
+                .store(used.saturating_sub(released), Ordering::Relaxed);
+        }
     }
 
     /// Account for newly written reassembly bytes on a stream.
     pub(crate) fn note_reassembly_growth(&mut self, nbytes: usize) {
-        self.reassembly_bytes_in_use = self.reassembly_bytes_in_use.saturating_add(nbytes);
+        if nbytes > 0 {
+            let used = self.reassembly_bytes_in_use.load(Ordering::Relaxed);
+            self.reassembly_bytes_in_use
+                .store(used.saturating_add(nbytes), Ordering::Relaxed);
+        }
     }
 
     /// Update a stream's `reassembling` flag, keeping the O(1) count in sync.
@@ -495,7 +523,11 @@ impl ChunkRegistry {
     /// assert!(DEFAULT_MAX_MSG_LENGTH > 0);
     /// ```
     pub fn can_grow_reassembly(&self, cs: &ChunkStream, additional: u32) -> Result<()> {
-        if self.reassembly_bytes_in_use + additional as usize > self.max_reassembly_bytes {
+        if self
+            .reassembly_bytes_in_use()
+            .saturating_add(additional as usize)
+            > self.max_reassembly_bytes
+        {
             return Err(ErrorCode::Chunk);
         }
         let _ = cs;
@@ -523,8 +555,6 @@ impl ChunkRegistry {
     pub fn reset_stream(&mut self, csid: u32) {
         if let Some(idx) = self.csid_index.get(&csid).copied() {
             if self.streams[idx].in_use && self.streams[idx].csid == csid {
-                self.release_stream_reassembly(idx);
-                self.release_reassembly_bytes(self.streams[idx].last_payload.len());
                 self.set_stream_reassembling(idx, false);
                 self.streams[idx].reset(self.default_chunk_size);
             }
@@ -593,7 +623,7 @@ impl ChunkRegistry {
     pub fn destroy(&mut self) {
         self.streams.clear();
         self.csid_index.clear();
-        self.reassembly_bytes_in_use = 0;
+        self.reassembly_bytes_in_use.store(0, Ordering::Relaxed);
         self.reassembling_count = 0;
         self.initialized = false;
     }
@@ -794,7 +824,7 @@ mod tests {
             cs.reassembling = true;
             cs.reassembly_buf.write(&[0xAA; 512]).unwrap();
         }
-        reg.reassembly_bytes_in_use = 512;
+        reg.reassembly_bytes_in_use.store(512, Ordering::Relaxed);
 
         reg.abort_stream(2);
 
@@ -809,7 +839,7 @@ mod tests {
         assert_eq!(cs.reassembly_bytes_read, 0);
         assert!(!cs.reassembling);
         assert_eq!(cs.reassembly_buf.available(), 0);
-        assert_eq!(reg.reassembly_bytes_in_use, 0);
+        assert_eq!(reg.reassembly_bytes_in_use(), 0);
 
         // The aborted CSID is dormant, so it no longer counts against the cap.
         assert!(reg.get_or_create(3).is_ok());

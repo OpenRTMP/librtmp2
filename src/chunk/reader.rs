@@ -1229,4 +1229,57 @@ mod tests {
         assert_eq!(owned, payload);
         assert_eq!(reg.reassembly_bytes_in_use(), 0);
     }
+
+    #[test]
+    fn raw_chunk_read_budget_released_by_direct_stream_reset() {
+        let payload = vec![0xCD_u8; 100];
+        let msg = ChunkMessage {
+            csid: 3,
+            fmt: 0,
+            timestamp: 1,
+            msg_length: payload.len() as u32,
+            msg_type_id: 0x09,
+            msg_stream_id: 1,
+            is_complete: false,
+        };
+        let mut reg = ChunkRegistry::new();
+        reg.max_reassembly_bytes = 150;
+        let mut out_msg = ChunkMessage::default();
+        let mut ptr = std::ptr::null();
+        let mut len = 0;
+
+        let mut first_wire = Buffer::new();
+        chunk_write(&mut first_wire, &msg, &payload, payload.len(), 128).unwrap();
+        assert_eq!(
+            chunk_read(
+                &mut first_wire,
+                &mut reg,
+                None,
+                &mut out_msg,
+                &mut ptr,
+                &mut len
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(reg.reassembly_bytes_in_use(), payload.len());
+
+        reg.get_mut(3).unwrap().reset(DEFAULT_CHUNK_SIZE);
+        assert_eq!(reg.reassembly_bytes_in_use(), 0);
+
+        let mut second_wire = Buffer::new();
+        chunk_write(&mut second_wire, &msg, &payload, payload.len(), 128).unwrap();
+        assert_eq!(
+            chunk_read(
+                &mut second_wire,
+                &mut reg,
+                None,
+                &mut out_msg,
+                &mut ptr,
+                &mut len
+            )
+            .unwrap(),
+            1
+        );
+    }
 }
