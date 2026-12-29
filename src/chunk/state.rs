@@ -557,8 +557,16 @@ impl ChunkRegistry {
     pub fn reset_stream(&mut self, csid: u32) {
         if let Some(idx) = self.csid_index.get(&csid).copied() {
             if self.streams[idx].in_use && self.streams[idx].csid == csid {
+                let reassembly = self.streams[idx].reassembly_buf.available();
+                let retained = self.streams[idx].last_payload.len();
                 self.set_stream_reassembling(idx, false);
-                self.streams[idx].reset(self.default_chunk_size);
+                let stream = &mut self.streams[idx];
+                // Detach the stream so reset() cannot charge a different
+                // registry if a caller swapped equal-sized streams through
+                // get_mut; this registry releases the bytes below.
+                stream.reassembly_accounting = None;
+                stream.reset(self.default_chunk_size);
+                self.release_reassembly_bytes(reassembly.saturating_add(retained));
             }
         }
     }
