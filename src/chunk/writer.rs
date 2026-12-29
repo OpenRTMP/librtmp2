@@ -335,6 +335,11 @@ pub fn write_chunk_body(
 
 /// Write an extended timestamp chunk (for protocol control messages).
 ///
+/// Precondition: the `csid=2` chunk stream must already carry a header from an
+/// earlier fmt=0/1/2 chunk that established an extended timestamp. This helper
+/// writes only a continuation-shaped fmt=3 header and its 4-byte timestamp;
+/// the reader rejects it on a fresh CSID without prior header state.
+///
 /// # Examples
 ///
 /// ```

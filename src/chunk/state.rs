@@ -72,8 +72,11 @@ pub struct ChunkStream {
     pub reassembly_buf: Buffer,
     /// Scratch space reused for each continuation chunk read on this CSID.
     pub(crate) chunk_read_scratch: Vec<u8>,
-    /// Last completed payload on this CSID. Copied before reassembly_buf is
-    /// reset/shrunk so callers can read via the returned pointer safely.
+    /// Last completed payload on this CSID. Raw [`crate::chunk::reader::chunk_read`]
+    /// callers receive a pointer into this slot, so it stays valid until the next
+    /// completed message on this CSID, a stream/registry reset, or
+    /// [`crate::chunk::reader::chunk_read_owned`] takes ownership. Its length is
+    /// charged to the registry's reassembly budget while retained.
     pub last_payload: Vec<u8>,
     /// A message is currently being reassembled on this CSID.
     ///
@@ -183,7 +186,8 @@ pub struct ChunkRegistry {
     pub streams: Vec<ChunkStream>,
     /// O(1) lookup from CSID to `streams` index.
     csid_index: HashMap<u32, usize>,
-    /// Running total of `reassembly_buf` bytes across active streams.
+    /// Running total of active `reassembly_buf` bytes plus retained
+    /// `last_payload` bytes across all CSIDs.
     reassembly_bytes_in_use: usize,
     /// Number of streams currently reassembling an incomplete message.
     reassembling_count: usize,
@@ -520,6 +524,7 @@ impl ChunkRegistry {
         if let Some(idx) = self.csid_index.get(&csid).copied() {
             if self.streams[idx].in_use && self.streams[idx].csid == csid {
                 self.release_stream_reassembly(idx);
+                self.release_reassembly_bytes(self.streams[idx].last_payload.len());
                 self.set_stream_reassembling(idx, false);
                 self.streams[idx].reset(self.default_chunk_size);
             }
