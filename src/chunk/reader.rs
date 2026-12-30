@@ -58,6 +58,11 @@ pub struct ChunkMessage {
 /// - Ok(0) when more data is needed
 /// - Err on protocol errors
 ///
+/// When `Ok(1)` returns, `*payload` points into the CSID's retained payload slot.
+/// That pointer is valid only until the next completed message on the same CSID,
+/// [`ChunkRegistry::reset_stream`], registry `init`/`destroy`, or a
+/// [`chunk_read_owned`] call takes the payload.
+///
 /// Design: availability of the next chunk is checked BEFORE any bytes are
 /// consumed from `buf`, so a chunk that is not fully buffered leaves the
 /// cursor untouched. A complete chunk of a message that needs more chunks is
@@ -494,17 +499,18 @@ pub fn chunk_read(
         // `last_payload` instead of copying them: `reassembly_buf` is only
         // ever appended to between resets (never partially `.read()` from),
         // so `Buffer::take` is a zero-copy move here, not a memcpy of the
-        // whole message body.
-        let released_len;
+        // whole message body. The new bytes stay charged to the reassembly
+        // budget while retained; release the payload they replace.
+        let replaced_len;
         {
             let stream = &mut reg.streams[stream_idx];
-            released_len = stream.reassembly_buf.available();
+            replaced_len = stream.last_payload.len();
             stream.last_payload = stream.reassembly_buf.take();
             *payload_len = stream.last_payload.len();
             *payload = stream.last_payload.as_ptr();
             stream.reassembly_bytes_read = 0;
         }
-        reg.release_reassembly_bytes(released_len);
+        reg.release_reassembly_bytes(replaced_len);
 
         Ok(1)
     } else {
@@ -543,14 +549,15 @@ pub fn chunk_read_owned(
     let _ = (payload_ptr, payload_len);
     // Move `last_payload` out instead of copying it: `chunk_read` already
     // moved the reassembled bytes into it, so this is an O(1) ownership
-    // transfer, not another memcpy of the message body. It also leaves the
-    // per-CSID slot holding a fresh, empty `Vec` -- equivalent to (and
-    // replacing) the old explicit "release so a peer can't pin retained
-    // payload bytes" clear step.
+    // transfer, not another memcpy of the message body. Taking it also
+    // releases its charge in the reassembly budget.
     let payload = if rc == 1 && msg.is_complete {
-        reg.get_mut(msg.csid)
+        let payload = reg
+            .get_mut(msg.csid)
             .map(|stream| std::mem::take(&mut stream.last_payload))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        reg.release_reassembly_bytes(payload.len());
+        payload
     } else {
         Vec::new()
     };
@@ -1163,6 +1170,116 @@ mod tests {
         assert_eq!(
             retained, 0,
             "chunk_read_owned must not retain completed payloads in last_payload"
+        );
+    }
+
+    #[test]
+    fn raw_chunk_read_charges_retained_payload_to_reassembly_budget() {
+        let payload = vec![0xAB_u8; 100];
+        let mut reg = ChunkRegistry::new();
+        reg.max_reassembly_bytes = 150;
+
+        let first = ChunkMessage {
+            csid: 3,
+            fmt: 0,
+            timestamp: 0,
+            msg_length: payload.len() as u32,
+            msg_type_id: 0x09,
+            msg_stream_id: 1,
+            is_complete: false,
+        };
+        let mut first_wire = Buffer::new();
+        chunk_write(&mut first_wire, &first, &payload, payload.len(), 128).unwrap();
+        let mut out_msg = ChunkMessage::default();
+        let mut ptr = std::ptr::null();
+        let mut len = 0;
+        assert_eq!(
+            chunk_read(
+                &mut first_wire,
+                &mut reg,
+                None,
+                &mut out_msg,
+                &mut ptr,
+                &mut len
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(len, payload.len());
+        assert_eq!(reg.reassembly_bytes_in_use(), payload.len());
+
+        let second = ChunkMessage { csid: 4, ..first };
+        let mut second_wire = Buffer::new();
+        chunk_write(&mut second_wire, &second, &payload, payload.len(), 128).unwrap();
+        let result = chunk_read(
+            &mut second_wire,
+            &mut reg,
+            None,
+            &mut out_msg,
+            &mut ptr,
+            &mut len,
+        );
+        assert!(matches!(result, Err(ErrorCode::Chunk)));
+
+        reg.reset_stream(3);
+        assert_eq!(reg.reassembly_bytes_in_use(), 0);
+
+        let (rc, owned) = chunk_read_owned(&mut second_wire, &mut reg, &mut out_msg).unwrap();
+        assert_eq!(rc, 1);
+        assert_eq!(owned, payload);
+        assert_eq!(reg.reassembly_bytes_in_use(), 0);
+    }
+
+    #[test]
+    fn raw_chunk_read_budget_released_by_direct_stream_reset() {
+        let payload = vec![0xCD_u8; 100];
+        let msg = ChunkMessage {
+            csid: 3,
+            fmt: 0,
+            timestamp: 1,
+            msg_length: payload.len() as u32,
+            msg_type_id: 0x09,
+            msg_stream_id: 1,
+            is_complete: false,
+        };
+        let mut reg = ChunkRegistry::new();
+        reg.max_reassembly_bytes = 150;
+        let mut out_msg = ChunkMessage::default();
+        let mut ptr = std::ptr::null();
+        let mut len = 0;
+
+        let mut first_wire = Buffer::new();
+        chunk_write(&mut first_wire, &msg, &payload, payload.len(), 128).unwrap();
+        assert_eq!(
+            chunk_read(
+                &mut first_wire,
+                &mut reg,
+                None,
+                &mut out_msg,
+                &mut ptr,
+                &mut len
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(reg.reassembly_bytes_in_use(), payload.len());
+
+        reg.get_mut(3).unwrap().reset(DEFAULT_CHUNK_SIZE);
+        assert_eq!(reg.reassembly_bytes_in_use(), 0);
+
+        let mut second_wire = Buffer::new();
+        chunk_write(&mut second_wire, &msg, &payload, payload.len(), 128).unwrap();
+        assert_eq!(
+            chunk_read(
+                &mut second_wire,
+                &mut reg,
+                None,
+                &mut out_msg,
+                &mut ptr,
+                &mut len
+            )
+            .unwrap(),
+            1
         );
     }
 }
