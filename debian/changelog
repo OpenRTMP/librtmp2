@@ -1,3 +1,14 @@
+librtmp2 (0.17.8-1) UNRELEASED; urgency=medium
+
+  * chunk_read keeps counting a completed payload towards max_reassembly_bytes
+    while the registry holds it, and releases it when the payload is replaced,
+    reset or taken by chunk_read_owned.
+  * Dependency update: thiserror 2.0.27.
+  * CI only: release builds without a stored GitHub token, automatic Markdown
+    formatting, and action pins updated.
+
+ -- OpenRTMP <info@openrtmp.org>  Thu, 31 Dec 2026 00:00:00 +0100
+
 librtmp2 (0.17.7-1) UNRELEASED; urgency=medium
 
   * Dependency updates: cc 1.16.0, proc-macro2 1.0.113, syn 3.0.11,
