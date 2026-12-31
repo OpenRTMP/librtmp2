@@ -11,6 +11,23 @@ project stays on `0.x`; semantic-versioning guarantees only begin at `1.0.0`.
 
 ## [Unreleased]
 
+## [0.17.8] — 2026-12-31
+
+### Fixed
+
+- `chunk_read` keeps counting a completed payload towards `max_reassembly_bytes` while the registry
+  holds it, so payloads kept on many chunk streams can no longer exceed the limit. The bytes are
+  released when the payload is replaced, reset or taken by `chunk_read_owned` (#652).
+
+### Changed
+
+- The documentation states how long the payload pointer returned by `chunk_read` stays valid, and
+  what the extended timestamp chunk writer requires (#652).
+- Dependency update: `thiserror` 2.0.27.
+- CI only: release builds run without a stored GitHub token, Markdown files are formatted
+  automatically, and action pins are updated (`softprops/action-gh-release` 3.1.1,
+  `taiki-e/install-action` 2.91.11).
+
 ## [0.17.7] — 2026-12-28
 
 ### Changed
@@ -1366,7 +1383,8 @@ Go, Python, PHP, and others.
 - Protocol mapping documents for legacy, E-RTMP v1, and E-RTMP v2
 - `CONTRIBUTING.md` guidelines
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.7...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.8...HEAD
+[0.17.8]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.7...v0.17.8
 [0.17.7]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.6...v0.17.7
 [0.17.6]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/OpenRTMP/librtmp2/compare/v0.17.4...v0.17.5
