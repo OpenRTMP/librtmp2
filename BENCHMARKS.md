@@ -23,31 +23,31 @@ block is overwritten each time. Release numbers are attached to the matching Git
 [docs/ci-benchmarks.md](docs/ci-benchmarks.md)._
 
 <!-- ci-bench:start -->
-- **Measured:** 2026-12-31 13:20:43 UTC · `cdab072` · crate version 0.17.7 · [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/52971523541)
+- **Measured:** 2026-12-31 15:00:12 UTC · `f1a85aa` · crate version 0.17.7 · [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/52985714095)
 - **CPU:** AMD EPYC 9V74 80-Core Processor · 4 vCPUs
 - **RAM:** 15.6 GiB
 - **System:** Linux 7.0.0-1024-azure x86_64 · rustc 1.101.0 · GitHub-hosted ubuntu26 (image 20261214.36.1)
 - **Noise:** shared CI VM — CPU model, neighbouring load and the runner image change between runs, so treat absolute numbers as indicative.
 - **Comparable vs release v0.17.7:** ❌ different hardware (INTEL(R) XEON(R) PLATINUM 8573C, 4 vCPUs vs AMD EPYC 9V74 80-Core Processor, 4 vCPUs): only large changes (> 25 %) mean anything
-- **Comparable vs previous run (2026-12-30):** ❌ different hardware (INTEL(R) XEON(R) PLATINUM 8573C, 4 vCPUs vs AMD EPYC 9V74 80-Core Processor, 4 vCPUs): only large changes (> 25 %) mean anything
+- **Comparable vs previous run (2026-12-31):** ✅ same CPU model, vCPU count, rustc and runner image; shared-VM noise of a few percent remains
 
 #### `protocol`
 
-| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-30) |
+| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-31) |
 |---|---|---|---|---|
-| `amf0_build_connect` | 193 ns | — | ⚪ −3.9 % | ⚪ +5.4 % |
-| `chunk/write_read_roundtrip` | 5.80 µs | ~674 MiB/s | ⚪ +25.9 % | 🔴 +28.8 % |
-| `flv/audio_tag_aac` | 1.42 ns | — | 🔴 +28.3 % | 🔴 +30.6 % |
-| `flv/video_tag_h264` | 1.41 ns | — | 🔴 +35.3 % | 🔴 +40.4 % |
-| `fourcc_to_video_codec_avc1` | 2.12 ns | — | ⚪ −8.5 % | ⚪ −4.1 % |
-| `server_read_c1` | 1.03 µs | — | ⚪ +12.5 % | ⚪ +14.0 % |
+| `amf0_build_connect` | 153 ns | — | ⚪ −23.7 % | 🟢 −20.6 % |
+| `chunk/write_read_roundtrip` | 4.47 µs | ~873 MiB/s | ⚪ −2.8 % | 🟢 −22.8 % |
+| `flv/audio_tag_aac` | 1.09 ns | — | ⚪ −1.4 % | 🟢 −23.2 % |
+| `flv/video_tag_h264` | 1.09 ns | — | ⚪ +5.2 % | 🟢 −22.3 % |
+| `fourcc_to_video_codec_avc1` | 1.65 ns | — | 🟢 −28.7 % | 🟢 −22.1 % |
+| `server_read_c1` | 803 ns | — | ⚪ −12.5 % | 🟢 −22.2 % |
 
 #### `relay`
 
-| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-30) |
+| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-31) |
 |---|---|---|---|---|
-| `relay/publish_to_player/100` | 51.4 ms | ~1947 elem/s | ⚪ −0.5 % | ⚪ −0.1 % |
-| `relay/publish_to_player/500` | 53.4 ms | ~9367 elem/s | ⚪ −0.1 % | ⚪ +0.7 % |
+| `relay/publish_to_player/100` | 51.4 ms | ~1946 elem/s | ⚪ −0.5 % | ⚪ +0.0 % |
+| `relay/publish_to_player/500` | 52.9 ms | ~9446 elem/s | ⚪ −0.9 % | ⚪ −0.8 % |
 
 🟢 faster · 🔴 slower · ⚪ within the noise band (5–25 % depending on how comparable the two environments are, plus both runs' Criterion confidence intervals). Lower time is better.
 <!-- ci-bench:end -->
