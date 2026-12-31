@@ -1,6 +1,6 @@
 # librtmp2
 
-A modern, open-source **Rust library** for Legacy RTMP and Enhanced RTMP v1/v2.  
+A modern, open-source **Rust library** for Legacy RTMP and Enhanced RTMP v1/v2.
 
 [![crates.io](https://img.shields.io/crates/v/librtmp2.svg)](https://crates.io/crates/librtmp2)
 ![Crates.io Downloads (recent)](https://img.shields.io/crates/dr/librtmp2)
@@ -9,23 +9,35 @@ A modern, open-source **Rust library** for Legacy RTMP and Enhanced RTMP v1/v2.
 ![GitHub Release](https://img.shields.io/github/v/release/OpenRTMP/librtmp2)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 
-[Quickstart](https://openrtmp.org/quickstart/) · [Building an RTMP server in Rust](https://openrtmp.org/guides/rtmp-server-rust/) · [openrtmp.org](https://openrtmp.org/)
+[Quickstart](https://openrtmp.org/quickstart/) ·
+[Building an RTMP server in Rust](https://openrtmp.org/guides/rtmp-server-rust/) ·
+[openrtmp.org](https://openrtmp.org/)
 
 ---
 
 ## Overview
 
-`librtmp2` is a Rust RTMP protocol library: handshake, chunking, AMF commands, live publish/play relay, and an `extern "C"` FFI layer. It is meant to be embedded in custom servers, clients, and relay tools.
+`librtmp2` is a Rust RTMP protocol library: handshake, chunking, AMF commands, live publish/play
+relay, and an `extern "C"` FFI layer. It is meant to be embedded in custom servers, clients, and
+relay tools.
 
 **What it is good at today:**
-- Live ingest and relay for OBS/FFmpeg-style workflows (H.264/AAC and Enhanced-RTMP passthrough for HEVC/AV1)
+
+- Live ingest and relay for OBS/FFmpeg-style workflows (H.264/AAC and Enhanced-RTMP passthrough for
+  HEVC/AV1)
 - Minimal RTMP server and client (`connect` → `createStream` → `publish` / `play`)
 - RTMPS (RTMP over TLS) via the optional `tls` Cargo feature (OpenSSL), enabled by default
-- Parser/serializer modules for E-RTMP v1/v2 structures (usable from embedders; not all are wired into the session layer yet)
+- Parser/serializer modules for E-RTMP v1/v2 structures (usable from embedders; not all are wired
+  into the session layer yet)
 
 **What it is not:**
-- Not a complete Adobe RTMP 1.0 implementation (no VOD commands, encrypted handshake, etc.; AMF3 shared object *envelopes* are parsed/delivered, but multi-client attribute sync/persistence is left to the host)
-- Not a full E-RTMP v2 session stack (`capsEx` negotiation, multitrack, ModEx, and the reconnect-request handshake are wired into the session; the actual reconnect-redirect *transport* logic is left to the host application)
+
+- Not a complete Adobe RTMP 1.0 implementation (no VOD commands, encrypted handshake, etc.; AMF3
+  shared object _envelopes_ are parsed/delivered, but multi-client attribute sync/persistence is
+  left to the host)
+- Not a full E-RTMP v2 session stack (`capsEx` negotiation, multitrack, ModEx, and the
+  reconnect-request handshake are wired into the session; the actual reconnect-redirect _transport_
+  logic is left to the host application)
 - Not an HTTP server, media policy layer, or FFmpeg wrapper
 
 See [Implementation status](#implementation-status) for the code-accurate breakdown.
@@ -46,7 +58,9 @@ OBS / FFmpeg / App
       └── RTMPS transport (optional)
 ```
 
-The live path is implemented in `session/conn.rs` and `server/mod.rs`. Parser modules under `ertmp/` and `flv/` can be used directly by embedders even when they are not yet called from the default session flow.
+The live path is implemented in `session/conn.rs` and `server/mod.rs`. Parser modules under `ertmp/`
+and `flv/` can be used directly by embedders even when they are not yet called from the default
+session flow.
 
 ---
 
@@ -64,11 +78,10 @@ TCP_ACCEPTED
   → CLOSED
 ```
 
-`CAPS_NEGOTIATED` is entered when the client's `connect` command advertises
-`fourCcList` / `capsEx` / `videoFourCcInfoMap` / `reconnect`; `negotiate_caps()`
-computes the response and the negotiated caps are echoed back in the `connect`
-`_result` (`session/conn.rs`). Clients that don't advertise v2 caps skip
-straight to `APP_CONNECTED` as before.
+`CAPS_NEGOTIATED` is entered when the client's `connect` command advertises `fourCcList` / `capsEx`
+/ `videoFourCcInfoMap` / `reconnect`; `negotiate_caps()` computes the response and the negotiated
+caps are echoed back in the `connect` `_result` (`session/conn.rs`). Clients that don't advertise v2
+caps skip straight to `APP_CONNECTED` as before.
 
 ---
 
@@ -89,20 +102,21 @@ cargo build --no-default-features
 ```
 
 The crate uses `crate-type = ["cdylib", "staticlib", "lib"]` and produces:
+
 - `librtmp2.so` / `librtmp2.dll` — cdylib for FFI consumers
 - `librtmp2.a` / `librtmp2.lib` — staticlib for FFI consumers
 - Rust `lib` — for direct Cargo dependency
 
 ### Supported platforms
 
-Linux, macOS and Windows (x86_64 and ARM64, MSVC), all with RTMP and RTMPS.
-Each is built and tested natively in CI. Windows build steps, OpenSSL setup
-and the few platform differences (native `SOCKET` handles, no
-`SO_REUSEPORT`) are in [`docs/windows.md`](docs/windows.md).
+Linux, macOS and Windows (x86_64 and ARM64, MSVC), all with RTMP and RTMPS. Each is built and tested
+natively in CI. Windows build steps, OpenSSL setup and the few platform differences (native `SOCKET`
+handles, no `SO_REUSEPORT`) are in [`docs/windows.md`](docs/windows.md).
 
 ### TLS / RTMPS
 
-RTMPS (RTMP over TLS) is supported via OpenSSL and is **enabled by default** via the `tls` Cargo feature. To produce a plaintext-only build without the optional TLS/OpenSSL dependency:
+RTMPS (RTMP over TLS) is supported via OpenSSL and is **enabled by default** via the `tls` Cargo
+feature. To produce a plaintext-only build without the optional TLS/OpenSSL dependency:
 
 ```bash
 cargo build --no-default-features
@@ -128,16 +142,16 @@ Without TLS:
 librtmp2 = { path = "../librtmp2", default-features = false }
 ```
 
-The full API reference — every public module, type, and function, with runnable
-examples — is on [docs.rs/librtmp2](https://docs.rs/librtmp2). Start with the
-crate-level page for a feature overview and module map, then
-[`server::Server`](https://docs.rs/librtmp2/latest/librtmp2/server/struct.Server.html)
-for the ingest side or
-[`client::Client`](https://docs.rs/librtmp2/latest/librtmp2/client/struct.Client.html)
-for the outbound side.
+The full API reference — every public module, type, and function, with runnable examples — is on
+[docs.rs/librtmp2](https://docs.rs/librtmp2). Start with the crate-level page for a feature overview
+and module map, then
+[`server::Server`](https://docs.rs/librtmp2/latest/librtmp2/server/struct.Server.html) for the
+ingest side or
+[`client::Client`](https://docs.rs/librtmp2/latest/librtmp2/client/struct.Client.html) for the
+outbound side.
 
-Documentation coverage is tracked locally with the same metric docs.rs reports
-(§ Coverage on the crate page). Run it yourself:
+Documentation coverage is tracked locally with the same metric docs.rs reports (§ Coverage on the
+crate page). Run it yourself:
 
 ```bash
 scripts/doc-coverage.sh                      # all features
@@ -148,8 +162,8 @@ The script fails on any undocumented public item, so it doubles as a CI gate.
 
 ### Constructing a server (Rust)
 
-Use the safe constructor — TLS material is given as filesystem paths, so no
-raw pointers or NUL termination are involved:
+Use the safe constructor — TLS material is given as filesystem paths, so no raw pointers or NUL
+termination are involved:
 
 ```rust
 use librtmp2::server::Server;
@@ -169,14 +183,14 @@ server.listen("127.0.0.1:1935")?;
 // )?;
 ```
 
-`Server::new(config: ServerConfig)` still exists for C-ABI parity, but it is
-`unsafe`: with `tls_enabled != 0` it reads `tls_cert_file` / `tls_key_file` as
-NUL-terminated C strings. Prefer `Server::from_config` in Rust.
+`Server::new(config: ServerConfig)` still exists for C-ABI parity, but it is `unsafe`: with
+`tls_enabled != 0` it reads `tls_cert_file` / `tls_key_file` as NUL-terminated C strings. Prefer
+`Server::from_config` in Rust.
 
 ### External media export / inject (Rust)
 
-Integrators can observe or feed the same local relay path used by publishers
-and players — without sockets or cluster concepts:
+Integrators can observe or feed the same local relay path used by publishers and players — without
+sockets or cluster concepts:
 
 ```rust
 use librtmp2::server::{
@@ -205,19 +219,19 @@ if let Some(snap) = server.stream_init_snapshot("live", "cam1") {
 }
 ```
 
-On an existing local publisher `Conn`, `Conn::inject_relay_frame` queues into
-`pending_relay` the same way as socket-received media.
+On an existing local publisher `Conn`, `Conn::inject_relay_frame` queues into `pending_relay` the
+same way as socket-received media.
 
 ### HA / cluster mirroring notes
 
-- `enable_relay_export` + `drain_exported_relay_frames` mirror **live** relay
-  frames only. Init state (AVC/AAC sequence headers, metadata, last keyframe) is
-  **not** included in the export buffer.
-- Integrators mirroring to remote nodes must also call `stream_init_snapshot`
-  (or equivalent init-cache handoff) so late joiners can decode the stream.
-- External inject routes (`Server::inject_relay_frame`) must call
-  `release_injected_route` when a feed ends. Stale claims are reaped automatically
-  after ~120s without frames, but explicit release is still recommended.
+- `enable_relay_export` + `drain_exported_relay_frames` mirror **live** relay frames only. Init
+  state (AVC/AAC sequence headers, metadata, last keyframe) is **not** included in the export
+  buffer.
+- Integrators mirroring to remote nodes must also call `stream_init_snapshot` (or equivalent
+  init-cache handoff) so late joiners can decode the stream.
+- External inject routes (`Server::inject_relay_frame`) must call `release_injected_route` when a
+  feed ends. Stale claims are reaped automatically after ~120s without frames, but explicit release
+  is still recommended.
 
 `Conn::inject_relay_frame` skips media auth callbacks.
 
@@ -225,7 +239,8 @@ On an existing local publisher `Conn`, `Conn::inject_relay_frame` queues into
 
 ## Using via the `extern "C"` FFI
 
-The crate also builds as a `cdylib`/`staticlib` and exposes a stable `extern "C"` API for use from C, Go, Python, PHP, and others. See `src/lib.rs` for the full FFI surface.
+The crate also builds as a `cdylib`/`staticlib` and exposes a stable `extern "C"` API for use from
+C, Go, Python, PHP, and others. See `src/lib.rs` for the full FFI surface.
 
 ### Server
 
@@ -249,11 +264,10 @@ int lrtmp2_server_set_play_auth_cb(
     void *userdata);
 ```
 
-The C callbacks run synchronously during the `publish`/`play` command and
-take priority over the Rust callback fields. If no C callback is installed, the
-existing default-allow behavior is unchanged. The callback must not re-enter
-the same server, and the setters must not run while `lrtmp2_server_poll` is
-active on that server; `userdata` must stay valid until the callback is
+The C callbacks run synchronously during the `publish`/`play` command and take priority over the
+Rust callback fields. If no C callback is installed, the existing default-allow behavior is
+unchanged. The callback must not re-enter the same server, and the setters must not run while
+`lrtmp2_server_poll` is active on that server; `userdata` must stay valid until the callback is
 replaced or the server is destroyed.
 
 ### Client
@@ -315,60 +329,64 @@ librtmp2/
 
 ## Implementation status
 
-Status reflects what is **wired into the live session path** (`conn.rs`, `server/mod.rs`, `client/mod.rs`), not merely what exists as parser code elsewhere in the repo.
+Status reflects what is **wired into the live session path** (`conn.rs`, `server/mod.rs`,
+`client/mod.rs`), not merely what exists as parser code elsewhere in the repo.
 
 ### Legacy RTMP — live path
 
-| Area | Status |
-|------|--------|
-| Standard handshake (C0–C2) | Done |
-| Encrypted / Adobe-digest handshake | Not implemented |
-| Chunking, control messages, ping | Done |
-| Commands `connect`, `createStream`, `publish`, `play` | Done |
-| Commands `pause`, `seek`, `receiveAudio`, `receiveVideo`, `closeStream` | Done — `pause`/`receiveAudio`/`receiveVideo` gate per-frame relay; `closeStream` mirrors `deleteStream` cleanup |
-| `FCPublish` / `releaseStream` | `FCPublish` ignored (no-op); `releaseStream` force-releases a stale publish-route claim so a reconnecting encoder can immediately republish |
-| `FCUnpublish` / `deleteStream` | Done — clears publish route, play state (`is_playing`/`paused`), and sends `StreamEOF` |
-| Audio / video ingest and relay | Done |
-| Aggregate messages | Done (unpack → relay) |
-| Publisher `onMetaData` parsing (stats) | Done — relayed live to players and cached for late joiners |
-| AMF3 shared objects | Done — envelope (name/version/flags + event list) parsed and delivered via `on_shared_object_cb`; `Conn::send_shared_object` writes them. Event payloads are opaque bytes — interpreting `Change`/`SendMessage` contents as AMF is left to the host, per this crate's "deliver the event, not the policy" design |
-| User Control `StreamBegin` / `StreamEOF` / `SetBufferLength` | Done — `StreamBegin`/`SetBufferLength` sent on `play`, `StreamEOF` sent on `deleteStream`/`closeStream`, inbound `SetBufferLength` read and stored |
-| One stream per connection (`current_stream`) | By design today |
-| Init-frame cache for late joiners | Legacy H.264 (`0x17`) + AAC, plus enhanced (ex-header) and multitrack sequence starts per track |
+| Area                                                                    | Status                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standard handshake (C0–C2)                                              | Done                                                                                                                                                                                                                                                                                                             |
+| Encrypted / Adobe-digest handshake                                      | Not implemented                                                                                                                                                                                                                                                                                                  |
+| Chunking, control messages, ping                                        | Done                                                                                                                                                                                                                                                                                                             |
+| Commands `connect`, `createStream`, `publish`, `play`                   | Done                                                                                                                                                                                                                                                                                                             |
+| Commands `pause`, `seek`, `receiveAudio`, `receiveVideo`, `closeStream` | Done — `pause`/`receiveAudio`/`receiveVideo` gate per-frame relay; `closeStream` mirrors `deleteStream` cleanup                                                                                                                                                                                                  |
+| `FCPublish` / `releaseStream`                                           | `FCPublish` ignored (no-op); `releaseStream` force-releases a stale publish-route claim so a reconnecting encoder can immediately republish                                                                                                                                                                      |
+| `FCUnpublish` / `deleteStream`                                          | Done — clears publish route, play state (`is_playing`/`paused`), and sends `StreamEOF`                                                                                                                                                                                                                           |
+| Audio / video ingest and relay                                          | Done                                                                                                                                                                                                                                                                                                             |
+| Aggregate messages                                                      | Done (unpack → relay)                                                                                                                                                                                                                                                                                            |
+| Publisher `onMetaData` parsing (stats)                                  | Done — relayed live to players and cached for late joiners                                                                                                                                                                                                                                                       |
+| AMF3 shared objects                                                     | Done — envelope (name/version/flags + event list) parsed and delivered via `on_shared_object_cb`; `Conn::send_shared_object` writes them. Event payloads are opaque bytes — interpreting `Change`/`SendMessage` contents as AMF is left to the host, per this crate's "deliver the event, not the policy" design |
+| User Control `StreamBegin` / `StreamEOF` / `SetBufferLength`            | Done — `StreamBegin`/`SetBufferLength` sent on `play`, `StreamEOF` sent on `deleteStream`/`closeStream`, inbound `SetBufferLength` read and stored                                                                                                                                                               |
+| One stream per connection (`current_stream`)                            | By design today                                                                                                                                                                                                                                                                                                  |
+| Init-frame cache for late joiners                                       | Legacy H.264 (`0x17`) + AAC, plus enhanced (ex-header) and multitrack sequence starts per track                                                                                                                                                                                                                  |
 
 ### E-RTMP v1
 
-| Area | Status |
-|------|--------|
-| Enhanced A/V passthrough (HEVC/AV1/Opus from FFmpeg/OBS) | Done (opaque byte relay) |
-| `exvideo_parse` / `exaudio_parse` in session hot path | Done — called for codec detection and init-cache classification |
-| `fourCcList` in `connect` | Done — parsed on read; echoed back in the `_result` when v2 caps negotiation triggers |
-| HDR / `colorInfo` (`metadata.rs`) | Done — an enhanced video Metadata packet (`ERTMP_PACKET_TYPE_METADATA`) is parsed and exposed via `Conn::detected_hdr_info` (Rust-only; kept off `Frame` to preserve its ABI-stable `#[repr(C)]` layout, see `docs/abi-policy.md`) |
-| Enhanced sequence-start cache for players | Done (see init-frame cache above) |
-| `exvideo_write` / `exaudio_write` helpers | Done — mirror `exvideo_parse` / `exaudio_parse` in reverse (`src/ertmp/exvideo.rs`, `src/ertmp/exaudio.rs`); `exvideo_write` covers enhanced (ex-header) headers only — `VideoHeader` carries no legacy codec ID, so legacy output is rejected (returns 0) rather than emitting an invalid tag byte |
+| Area                                                     | Status                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enhanced A/V passthrough (HEVC/AV1/Opus from FFmpeg/OBS) | Done (opaque byte relay)                                                                                                                                                                                                                                                                            |
+| `exvideo_parse` / `exaudio_parse` in session hot path    | Done — called for codec detection and init-cache classification                                                                                                                                                                                                                                     |
+| `fourCcList` in `connect`                                | Done — parsed on read; echoed back in the `_result` when v2 caps negotiation triggers                                                                                                                                                                                                               |
+| HDR / `colorInfo` (`metadata.rs`)                        | Done — an enhanced video Metadata packet (`ERTMP_PACKET_TYPE_METADATA`) is parsed and exposed via `Conn::detected_hdr_info` (Rust-only; kept off `Frame` to preserve its ABI-stable `#[repr(C)]` layout, see `docs/abi-policy.md`)                                                                  |
+| Enhanced sequence-start cache for players                | Done (see init-frame cache above)                                                                                                                                                                                                                                                                   |
+| `exvideo_write` / `exaudio_write` helpers                | Done — mirror `exvideo_parse` / `exaudio_parse` in reverse (`src/ertmp/exvideo.rs`, `src/ertmp/exaudio.rs`); `exvideo_write` covers enhanced (ex-header) headers only — `VideoHeader` carries no legacy codec ID, so legacy output is rejected (returns 0) rather than emitting an invalid tag byte |
 
 ### E-RTMP v2
 
-| Area | Status |
-|------|--------|
-| `capsEx`, `videoFourCcInfoMap`, `reconnect`, `multitrack`, `modex` parse/write | Library code + unit tests, also wired into the session (see below) |
-| v2 capability negotiation in session | Done — `negotiate_caps()` runs on `connect` when the client advertises v2 caps; state transitions to `CAPS_NEGOTIATED` and the response echoes negotiated caps |
-| Multitrack / ModEx in session | Done — ModEx normalized on every ingested frame; multitrack containers demuxed per track for codec authorization and per-track init-cache headers |
-| Reconnect in session | Done — `Conn::send_reconnect_request` / `Server::request_reconnect` send `NetConnection.Connect.ReconnectRequest`; the client detects it mid-session and fires `on_reconnect_request_cb` with the (optional) `tcUrl`. The client also advertises the `capsEx` reconnect bit + a `reconnect` value on `connect` whenever `on_reconnect_request_cb` is set, so spec-compliant servers know to expect it. The library only delivers the event — establishing the new connection is left to the host application |
+| Area                                                                           | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `capsEx`, `videoFourCcInfoMap`, `reconnect`, `multitrack`, `modex` parse/write | Library code + unit tests, also wired into the session (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| v2 capability negotiation in session                                           | Done — `negotiate_caps()` runs on `connect` when the client advertises v2 caps; state transitions to `CAPS_NEGOTIATED` and the response echoes negotiated caps                                                                                                                                                                                                                                                                                                                                               |
+| Multitrack / ModEx in session                                                  | Done — ModEx normalized on every ingested frame; multitrack containers demuxed per track for codec authorization and per-track init-cache headers                                                                                                                                                                                                                                                                                                                                                            |
+| Reconnect in session                                                           | Done — `Conn::send_reconnect_request` / `Server::request_reconnect` send `NetConnection.Connect.ReconnectRequest`; the client detects it mid-session and fires `on_reconnect_request_cb` with the (optional) `tcUrl`. The client also advertises the `capsEx` reconnect bit + a `reconnect` value on `connect` whenever `on_reconnect_request_cb` is set, so spec-compliant servers know to expect it. The library only delivers the event — establishing the new connection is left to the host application |
 
 ### Client, TLS, tests
 
-| Area | Status |
-|------|--------|
-| Minimal publish client | Done |
+| Area                                       | Status                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| Minimal publish client                     | Done                                                                          |
 | Minimal play client (A/V receive callback) | Done — also delivers metadata (AMF0/AMF3 data) and handles Aggregate messages |
-| RTMPS | Done |
-| Loopback + FFmpeg interop tests | Present (`tests/`, `tests/interop/`) |
+| RTMPS                                      | Done                                                                          |
+| Loopback + FFmpeg interop tests            | Present (`tests/`, `tests/interop/`)                                          |
 
 What is verified against which peer version, and what is not tested yet:
 [`docs/interop.md`](docs/interop.md).
 
-Parser-level details and spec mappings: [`docs/protocol-mapping-legacy.md`](docs/protocol-mapping-legacy.md), [`docs/protocol-mapping-ertmp-v1.md`](docs/protocol-mapping-ertmp-v1.md), [`docs/protocol-mapping-ertmp-v2.md`](docs/protocol-mapping-ertmp-v2.md).
+Parser-level details and spec mappings:
+[`docs/protocol-mapping-legacy.md`](docs/protocol-mapping-legacy.md),
+[`docs/protocol-mapping-ertmp-v1.md`](docs/protocol-mapping-ertmp-v1.md),
+[`docs/protocol-mapping-ertmp-v2.md`](docs/protocol-mapping-ertmp-v2.md).
 
 ---
 
