@@ -23,41 +23,33 @@ block is overwritten each time. Release numbers are attached to the matching Git
 [docs/ci-benchmarks.md](docs/ci-benchmarks.md)._
 
 <!-- ci-bench:start -->
-
-- **Measured:** 2026-12-30 22:24:02 UTC · `bbc8d73` · crate version 0.17.7 ·
-  [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/52851955578)
-- **CPU:** INTEL(R) XEON(R) PLATINUM 8573C · 4 vCPUs
+- **Measured:** 2026-12-31 13:20:43 UTC · `cdab072` · crate version 0.17.7 · [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/52971523541)
+- **CPU:** AMD EPYC 9V74 80-Core Processor · 4 vCPUs
 - **RAM:** 15.6 GiB
-- **System:** Linux 7.0.0-1024-azure x86_64 · rustc 1.101.0 · GitHub-hosted ubuntu26 (image
-  20261214.36.1)
-- **Noise:** shared CI VM — CPU model, neighbouring load and the runner image change between runs,
-  so treat absolute numbers as indicative.
-- **Comparable vs release v0.17.7:** ✅ same CPU model, vCPU count, rustc and runner image;
-  shared-VM noise of a few percent remains
-- **Comparable vs previous run (2026-12-30):** ❌ different hardware (AMD EPYC 9V45 96-Core
-  Processor, 4 vCPUs vs INTEL(R) XEON(R) PLATINUM 8573C, 4 vCPUs): only large changes (> 25 %) mean
-  anything
+- **System:** Linux 7.0.0-1024-azure x86_64 · rustc 1.101.0 · GitHub-hosted ubuntu26 (image 20261214.36.1)
+- **Noise:** shared CI VM — CPU model, neighbouring load and the runner image change between runs, so treat absolute numbers as indicative.
+- **Comparable vs release v0.17.7:** ❌ different hardware (INTEL(R) XEON(R) PLATINUM 8573C, 4 vCPUs vs AMD EPYC 9V74 80-Core Processor, 4 vCPUs): only large changes (> 25 %) mean anything
+- **Comparable vs previous run (2026-12-30):** ❌ different hardware (INTEL(R) XEON(R) PLATINUM 8573C, 4 vCPUs vs AMD EPYC 9V74 80-Core Processor, 4 vCPUs): only large changes (> 25 %) mean anything
 
-### `protocol`
+#### `protocol`
 
-| Benchmark                    | Time    | Throughput | vs release v0.17.7 | vs previous run (2026-12-30) |
-| ---------------------------- | ------- | ---------- | ------------------ | ---------------------------- |
-| `amf0_build_connect`         | 183 ns  | —          | 🟢 −8.8 %          | 🔴 +75.0 %                   |
-| `chunk/write_read_roundtrip` | 4.50 µs | ~868 MiB/s | ⚪ −2.3 %          | 🔴 +43.2 %                   |
-| `flv/audio_tag_aac`          | 1.09 ns | —          | ⚪ −1.8 %          | 🔴 +71.7 %                   |
-| `flv/video_tag_h264`         | 1.00 ns | —          | ⚪ −3.6 %          | 🔴 +84.9 %                   |
-| `fourcc_to_video_codec_avc1` | 2.21 ns | —          | ⚪ −4.7 %          | 🔴 +49.2 %                   |
-| `server_read_c1`             | 905 ns  | —          | ⚪ −1.4 %          | 🔴 +40.5 %                   |
+| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-30) |
+|---|---|---|---|---|
+| `amf0_build_connect` | 193 ns | — | ⚪ −3.9 % | ⚪ +5.4 % |
+| `chunk/write_read_roundtrip` | 5.80 µs | ~674 MiB/s | ⚪ +25.9 % | 🔴 +28.8 % |
+| `flv/audio_tag_aac` | 1.42 ns | — | 🔴 +28.3 % | 🔴 +30.6 % |
+| `flv/video_tag_h264` | 1.41 ns | — | 🔴 +35.3 % | 🔴 +40.4 % |
+| `fourcc_to_video_codec_avc1` | 2.12 ns | — | ⚪ −8.5 % | ⚪ −4.1 % |
+| `server_read_c1` | 1.03 µs | — | ⚪ +12.5 % | ⚪ +14.0 % |
 
 #### `relay`
 
-| Benchmark                     | Time    | Throughput   | vs release v0.17.7 | vs previous run (2026-12-30) |
-| ----------------------------- | ------- | ------------ | ------------------ | ---------------------------- |
-| `relay/publish_to_player/100` | 51.4 ms | ~1946 elem/s | ⚪ −0.5 %          | ⚪ +0.2 %                    |
-| `relay/publish_to_player/500` | 53.0 ms | ~9433 elem/s | ⚪ −0.8 %          | ⚪ +0.6 %                    |
+| Benchmark | Time | Throughput | vs release v0.17.7 | vs previous run (2026-12-30) |
+|---|---|---|---|---|
+| `relay/publish_to_player/100` | 51.4 ms | ~1947 elem/s | ⚪ −0.5 % | ⚪ −0.1 % |
+| `relay/publish_to_player/500` | 53.4 ms | ~9367 elem/s | ⚪ −0.1 % | ⚪ +0.7 % |
 
-🟢 faster · 🔴 slower · ⚪ within the noise band (5–25 % depending on how comparable the two
-environments are, plus both runs' Criterion confidence intervals). Lower time is better.
+🟢 faster · 🔴 slower · ⚪ within the noise band (5–25 % depending on how comparable the two environments are, plus both runs' Criterion confidence intervals). Lower time is better.
 <!-- ci-bench:end -->
 
 ## Reproducing the microbenchmarks
