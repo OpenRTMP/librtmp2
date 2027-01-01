@@ -4,11 +4,11 @@ Upstream-Contact: OpenRTMP <info@openrtmp.org>
 Source: https://github.com/OpenRTMP/librtmp2
 
 Files: *
-Copyright: 2026 Alexander Wagner
+Copyright: 2027 Alexander Wagner
 License: MIT
 
 Files: debian/*
-Copyright: 2026 Alexander Wagner
+Copyright: 2027 Alexander Wagner
 License: MIT
 
 Files: vendor/*
