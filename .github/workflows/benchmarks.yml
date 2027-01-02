@@ -12,8 +12,9 @@ name: Benchmarks
 #   workflow_dispatch  bench -> comparison in the job log only, nothing published
 #   pull_request       same, log only
 #
-# Every run is compared against the last release and the last `main` run, with
-# a note on how comparable the machines were.
+# The runner's CPU model changes between runs, so every run also benchmarks the
+# previous release on the same machine. The comparison with the last `main` run
+# is only shown when both ran on the same hardware.
 
 on:
   push:
@@ -77,6 +78,26 @@ jobs:
           cargo bench --locked --bench relay --features default -- --sample-size 10 --noplot 2>&1 | tee bench-relay.txt
           rm -rf crit-relay && mv target/criterion crit-relay
 
+      - name: Benchmark the previous release on this machine
+        id: base
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ref="$(python3 scripts/bench_report.py previous-release --tag "$TAG")"
+          if [ -z "$ref" ]; then
+            echo "::error::found no release to compare with"
+            exit 1
+          fi
+          git fetch --quiet --depth 1 origin -- "$ref"
+          git worktree add --detach "$RUNNER_TEMP/base" FETCH_HEAD
+          cd "$RUNNER_TEMP/base"
+          cargo bench --locked --bench protocol --features default -- --sample-size 20 --noplot 2>&1 | tee "$GITHUB_WORKSPACE/bench-base.txt"
+          mv target/criterion crit-protocol
+          cargo bench --locked --bench relay --features default -- --sample-size 10 --noplot 2>&1 | tee -a "$GITHUB_WORKSPACE/bench-base.txt"
+          mv target/criterion crit-relay
+          python3 "$GITHUB_WORKSPACE/scripts/bench_report.py" collect \
+            --suite protocol --suite relay --kind release --tag "$ref"
+
       - name: Collect results
         run: |
           python3 scripts/bench_report.py collect \
@@ -86,6 +107,11 @@ jobs:
         run: |
           # The baselines are bench/ on the public main branch.
           python3 scripts/bench_report.py baselines --exclude-tag "$TAG"
+
+      - name: Compare with the release measured on this machine
+        if: steps.base.outcome == 'success'
+        run: |
+          cp "$RUNNER_TEMP/base/results.json" baselines/release.json
 
       - name: Compare
         run: |

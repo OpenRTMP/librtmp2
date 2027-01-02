@@ -1,7 +1,8 @@
 # CI benchmarks
 
 `.github/workflows/benchmarks.yml` measures the Criterion microbenchmarks on a GitHub-hosted runner
-and compares every run with the last release and the last `main` run.
+and compares every run with the previous release and the last `main` run. The previous release is
+measured again in the same job, so that comparison does not depend on which CPU the runner has.
 
 | Trigger                               | What happens                                                                                                                                                                                                                                                                                                          | Published?                                             |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -15,9 +16,11 @@ and compares every run with the last release and the last `main` run.
 Each table has one column per baseline (_vs release vX_, _vs previous run_):
 
 - 🟢 faster, 🔴 slower, ⚪ within the noise band. Lower time is better.
-- The noise band is 5 % when both runs used the same CPU model, vCPU count, rustc and runner image,
-  10 % when the toolchain or image changed, and 25 % when the hardware differs, **plus** both runs'
-  Criterion confidence intervals.
+- The noise band is 5 % in the same job or when both runs used the same CPU model, vCPU count, rustc
+  and runner image, and 10 % when the toolchain or image changed, **plus** both runs' Criterion
+  confidence intervals. Runs on different hardware are not compared.
+- If the previous release could not be measured in the job, its recorded results are used under the
+  same rules.
 - Above the tables, a _Comparable_ line states which of those cases applies. A GitHub-hosted runner
   is a shared VM whose CPU model and neighbours change between runs; treat absolute numbers as
   indicative and look for consistent changes across several runs.
