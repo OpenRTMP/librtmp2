@@ -23,33 +23,40 @@ block is overwritten each time. Release numbers are attached to the matching Git
 [docs/ci-benchmarks.md](docs/ci-benchmarks.md)._
 
 <!-- ci-bench:start -->
-- **Measured:** 2027-01-01 20:05:50 UTC · `0eb5456` · crate version 0.17.8 · [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/53192081503)
+
+- **Measured:** 2027-01-01 20:05:50 UTC · `0eb5456` · crate version 0.17.8 ·
+  [workflow run](https://github.com/OpenRTMP/librtmp2/actions/runs/53192081503)
 - **CPU:** AMD EPYC 9V74 80-Core Processor · 4 vCPUs
 - **RAM:** 15.6 GiB
-- **System:** Linux 7.0.0-1024-azure x86_64 · rustc 1.101.0 · GitHub-hosted ubuntu26 (image 20261220.41.1)
-- **Noise:** shared CI VM — CPU model, neighbouring load and the runner image change between runs, so treat absolute numbers as indicative.
-- **Comparable vs release v0.17.8:** ✅ same CPU model, vCPU count, rustc and runner image; shared-VM noise of a few percent remains
-- **Comparable vs previous run (2027-01-01):** ✅ same CPU model, vCPU count, rustc and runner image; shared-VM noise of a few percent remains
+- **System:** Linux 7.0.0-1024-azure x86_64 · rustc 1.101.0 · GitHub-hosted ubuntu26 (image
+  20261220.41.1)
+- **Noise:** shared CI VM — CPU model, neighbouring load and the runner image change between runs,
+  so treat absolute numbers as indicative.
+- **Comparable vs release v0.17.8:** ✅ same CPU model, vCPU count, rustc and runner image;
+  shared-VM noise of a few percent remains
+- **Comparable vs previous run (2027-01-01):** ✅ same CPU model, vCPU count, rustc and runner
+  image; shared-VM noise of a few percent remains
 
-#### `protocol`
+### `protocol`
 
-| Benchmark | Time | Throughput | vs release v0.17.8 | vs previous run (2027-01-01) |
-|---|---|---|---|---|
-| `amf0_build_connect` | 197 ns | — | 🔴 +32.5 % | 🔴 +32.2 % |
-| `chunk/write_read_roundtrip` | 5.91 µs | ~661 MiB/s | 🔴 +31.1 % | 🔴 +31.1 % |
-| `flv/audio_tag_aac` | 1.42 ns | — | 🔴 +29.5 % | 🔴 +29.6 % |
-| `flv/video_tag_h264` | 1.41 ns | — | 🔴 +28.6 % | 🔴 +29.0 % |
-| `fourcc_to_video_codec_avc1` | 2.12 ns | — | 🔴 +28.9 % | 🔴 +28.9 % |
-| `server_read_c1` | 1.02 µs | — | 🔴 +27.0 % | 🔴 +26.7 % |
+| Benchmark                    | Time    | Throughput | vs release v0.17.8 | vs previous run (2027-01-01) |
+| ---------------------------- | ------- | ---------- | ------------------ | ---------------------------- |
+| `amf0_build_connect`         | 197 ns  | —          | 🔴 +32.5 %         | 🔴 +32.2 %                   |
+| `chunk/write_read_roundtrip` | 5.91 µs | ~661 MiB/s | 🔴 +31.1 %         | 🔴 +31.1 %                   |
+| `flv/audio_tag_aac`          | 1.42 ns | —          | 🔴 +29.5 %         | 🔴 +29.6 %                   |
+| `flv/video_tag_h264`         | 1.41 ns | —          | 🔴 +28.6 %         | 🔴 +29.0 %                   |
+| `fourcc_to_video_codec_avc1` | 2.12 ns | —          | 🔴 +28.9 %         | 🔴 +28.9 %                   |
+| `server_read_c1`             | 1.02 µs | —          | 🔴 +27.0 %         | 🔴 +26.7 %                   |
 
 #### `relay`
 
-| Benchmark | Time | Throughput | vs release v0.17.8 | vs previous run (2027-01-01) |
-|---|---|---|---|---|
-| `relay/publish_to_player/100` | 51.4 ms | ~1946 elem/s | ⚪ +0.3 % | ⚪ +0.3 % |
-| `relay/publish_to_player/500` | 53.4 ms | ~9361 elem/s | ⚪ +1.1 % | ⚪ +1.2 % |
+| Benchmark                     | Time    | Throughput   | vs release v0.17.8 | vs previous run (2027-01-01) |
+| ----------------------------- | ------- | ------------ | ------------------ | ---------------------------- |
+| `relay/publish_to_player/100` | 51.4 ms | ~1946 elem/s | ⚪ +0.3 %          | ⚪ +0.3 %                    |
+| `relay/publish_to_player/500` | 53.4 ms | ~9361 elem/s | ⚪ +1.1 %          | ⚪ +1.2 %                    |
 
-🟢 faster · 🔴 slower · ⚪ within the noise band (5–25 % depending on how comparable the two environments are, plus both runs' Criterion confidence intervals). Lower time is better.
+🟢 faster · 🔴 slower · ⚪ within the noise band (5–25 % depending on how comparable the two
+environments are, plus both runs' Criterion confidence intervals). Lower time is better.
 <!-- ci-bench:end -->
 
 ## Reproducing the microbenchmarks
