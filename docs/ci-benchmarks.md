@@ -16,9 +16,8 @@ measured again in the same job, so that comparison does not depend on which CPU 
 Each table has one column per baseline (_vs release vX_, _vs previous run_):
 
 - 🟢 faster, 🔴 slower, ⚪ within the noise band. Lower time is better.
-- The noise band is 5 % in the same job or when both runs used the same CPU model, vCPU count, rustc
-  and runner image, and 10 % when the toolchain or image changed, **plus** both runs' Criterion
-  confidence intervals. Runs on different hardware are not compared.
+- The noise band is 10 %, because identical code differs by up to 8 % between two passes of one job,
+  **plus** both runs' Criterion confidence intervals. Runs on different hardware are not compared.
 - If the previous release could not be measured in the job, its recorded results are used under the
   same rules.
 - Above the tables, a _Comparable_ line states which of those cases applies. A GitHub-hosted runner
